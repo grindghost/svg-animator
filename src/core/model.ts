@@ -351,6 +351,28 @@ export function reidentify(subtree: Subtree, newId: () => NodeId): Subtree {
   };
 }
 
+/** The part of a detached subtree below `rootId` (inclusive). */
+export function sliceSubtree(subtree: Subtree, rootId: NodeId): Subtree {
+  const byId = new Map(subtree.nodes.map((n) => [n.id, n]));
+  const nodes: SvgNode[] = [];
+  const visit = (id: NodeId) => {
+    const node = byId.get(id);
+    if (!node) return;
+    nodes.push(cloneNode(node));
+    if (node.kind === 'element') node.children.forEach(visit);
+  };
+  visit(rootId);
+  const ids = new Set(nodes.map((n) => n.id));
+  const animations: Record<NodeId, AnimationSpec[]> = {};
+  for (const [id, anims] of Object.entries(subtree.animations)) if (ids.has(id)) animations[id] = anims.map(cloneAnimation);
+  return {
+    rootId,
+    nodes,
+    animations,
+    destinations: subtree.destinations.filter((d) => ids.has(d.nodeId)).map((d) => ({ ...d })),
+  };
+}
+
 /** Small builder used by parsers and tests. */
 export class SubtreeBuilder {
   readonly nodes: SvgNode[] = [];

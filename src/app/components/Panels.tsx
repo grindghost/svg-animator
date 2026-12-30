@@ -1,12 +1,24 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { ElementNode, NodeId } from '@/core/model';
-import { doc, docVersion } from '@/state/editor';
+import { doc, docVersion, togglePanel } from '@/state/editor';
+import { isSelectable, scope, select, selection, selectionSet, toggleSelected } from '@/state/selection';
 
 function Panel({ side, title, children }: { side: 'left' | 'right'; title: string; children: ComponentChildren }) {
+  const which = side === 'left' ? 'layers' : 'inspector';
   return (
     <aside class={`panel panel-${side} floating`} aria-label={title}>
-      <h2 class="panel-title">{title}</h2>
+      <header class="panel-header">
+        <h2 class="panel-title">{title}</h2>
+        <button
+          class="icon-btn small panel-close"
+          title={`Hide panel (${side === 'left' ? '[' : ']'})`}
+          aria-label={`Hide ${title} panel`}
+          onClick={() => togglePanel(which)}
+        >
+          {side === 'left' ? '‹' : '›'}
+        </button>
+      </header>
       <div class="panel-body">{children}</div>
     </aside>
   );
@@ -29,12 +41,35 @@ function LayerRow({ id, depth, collapsed, toggle }: { id: NodeId; depth: number;
   const kids = node.children.filter((c) => doc.get(c).kind === 'element');
   const isOpen = !collapsed.has(id);
   const animCount = doc.animationsOf(id).length;
+  const selectable = isSelectable(id);
+  const selected = selectionSet.value.has(id);
+
+  const onClick = (e: MouseEvent) => {
+    if (!selectable) return;
+    // Selecting from the tree enters the element's parent group, so the canvas agrees.
+    const parent = node.parent;
+    scope.value = parent && parent !== doc.rootId ? parent : null;
+    if (e.shiftKey || e.metaKey || e.ctrlKey) toggleSelected(id);
+    else select([id]);
+  };
 
   return (
     <li>
-      <div class={`layer${DEFINITION_TAGS.has(node.tag) ? ' is-definition' : ''}`} style={{ paddingLeft: `${depth * 14 + 4}px` }}>
+      <div
+        class={`layer${DEFINITION_TAGS.has(node.tag) ? ' is-definition' : ''}${selected ? ' is-selected' : ''}${selectable ? ' is-selectable' : ''}`}
+        style={{ paddingLeft: `${depth * 14 + 4}px` }}
+        onClick={onClick}
+      >
         {kids.length ? (
-          <button class="layer-twisty" aria-expanded={isOpen} aria-label={isOpen ? 'Collapse' : 'Expand'} onClick={() => toggle(id)}>
+          <button
+            class="layer-twisty"
+            aria-expanded={isOpen}
+            aria-label={isOpen ? 'Collapse' : 'Expand'}
+            onClick={(e) => {
+              e.stopPropagation();
+              toggle(id);
+            }}
+          >
             {isOpen ? '▾' : '▸'}
           </button>
         ) : (
@@ -61,6 +96,7 @@ function LayerRow({ id, depth, collapsed, toggle }: { id: NodeId; depth: number;
 
 export function LayersPanel() {
   docVersion.value; // re-render on document changes
+  selection.value;
   const [collapsed, setCollapsed] = useState<Set<NodeId>>(new Set());
   const toggle = (id: NodeId) => {
     const next = new Set(collapsed);
@@ -97,8 +133,21 @@ export function Inspector() {
   const animated = doc.animatedNodes().map((id) => ({ node: doc.element(id), anims: doc.animationsOf(id) }));
   const total = animated.reduce((n, a) => n + a.anims.length, 0);
 
+  const selected = selection.value.filter((id) => doc.has(id)).map((id) => doc.element(id));
+
   return (
-    <Panel side="right" title="Document">
+    <Panel side="right" title={selected.length ? 'Selection' : 'Document'}>
+      {selected.length > 0 && (
+        <section class="section section-first">
+          <h3 class="section-title">
+            {selected.length === 1 ? `${selected[0]!.tag}${selected[0]!.attrs.id ? ` · ${selected[0]!.attrs.id}` : ''}` : `${selected.length} elements`}
+          </h3>
+          {selected.length === 1 && selected[0]!.attrs.transform && (
+            <p class="muted small mono">{selected[0]!.attrs.transform}</p>
+          )}
+          <p class="muted small">Styling and animation controls arrive in the next phases.</p>
+        </section>
+      )}
       <dl class="props">
         <dt>View box</dt>
         <dd>{root.attrs.viewBox ?? '—'}</dd>

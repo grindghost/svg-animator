@@ -217,6 +217,13 @@ button {
   right: var(--gap);
 }
 
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 4px 14px;
+}
+
 .panel-title {
   font-size: 12px;
   font-weight: 650;
@@ -224,7 +231,10 @@ button {
   letter-spacing: 0.04em;
   color: var(--muted);
   margin: 0;
-  padding: 12px 14px 8px;
+}
+
+.panel-close {
+  font-size: 18px;
 }
 
 .panel-body {
@@ -374,6 +384,18 @@ button {
   opacity: 0.55;
 }
 
+.layer.is-selectable {
+  cursor: default;
+}
+
+.layer.is-selected {
+  background: var(--accent-soft);
+}
+
+.layer.is-selected .layer-tag {
+  color: var(--accent);
+}
+
 .layer-twisty {
   flex: none;
   width: 14px;
@@ -457,6 +479,118 @@ button {
 
 .small {
   font-size: 12px;
+}
+
+/* ---------- Canvas overlay ---------- */
+
+.canvas.is-panning {
+  cursor: grab;
+}
+
+.canvas.is-grabbing {
+  cursor: grabbing;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.ov-hover {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.ov-item {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.ov-box {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.ov-handle {
+  fill: #fff;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  pointer-events: all;
+}
+
+.h-nw, .h-se { cursor: nwse-resize; }
+.h-ne, .h-sw { cursor: nesw-resize; }
+.h-n, .h-s { cursor: ns-resize; }
+.h-e, .h-w { cursor: ew-resize; }
+
+.ov-size rect {
+  fill: var(--accent);
+}
+
+.ov-size text {
+  fill: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  dominant-baseline: middle;
+}
+
+.ov-marquee {
+  fill: color-mix(in srgb, var(--accent) 10%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.ov-guide {
+  stroke: #ec4899;
+  stroke-width: 1;
+}
+
+/* ---------- Zoom ---------- */
+
+.zoom {
+  right: var(--gap);
+  bottom: var(--gap);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+}
+
+.zoom .icon-btn {
+  font-size: 16px;
+}
+
+.zoom-value {
+  min-width: 52px;
+  height: 32px;
+  border: 0;
+  background: none;
+  border-radius: var(--radius-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.zoom-value:hover {
+  background: var(--surface-hover);
+}
+
+.section-first {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+  margin-bottom: 12px;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  word-break: break-all;
 }
 
 /* ---------- Toasts ---------- */

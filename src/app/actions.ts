@@ -59,8 +59,13 @@ function addIntoDocument(subtree: Subtree, name: string): void {
   root.attrs.x ??= '0';
   root.attrs.y ??= '0';
 
+  // Nested <svg> can't take a transform everywhere; a group around it can be moved and scaled.
+  const group: ElementNode = { kind: 'element', id: doc.newId(), tag: 'g', attrs: {}, children: [root.id], parent: null };
+  root.parent = group.id;
+  const wrapped: Subtree = { ...fresh, rootId: group.id, nodes: [group, ...fresh.nodes] };
+
   const parentId = doc.rootId!;
-  history.execute(new InsertCommand(doc, fresh, parentId, doc.element(parentId).children.length, `Import ${name}`));
+  history.execute(new InsertCommand(doc, wrapped, parentId, doc.element(parentId).children.length, `Import ${name}`));
 }
 
 export function exportSvg(): void {

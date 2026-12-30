@@ -9,6 +9,8 @@ import { idsIn } from './ids';
 export interface SerializeOptions {
   /** Embed the editor metadata so the file can be reopened and edited. Default true. */
   metadata?: boolean;
+  /** Mark the metadata as clipboard content. */
+  clipboard?: boolean;
   /** Indent for readability. Default false (compact). */
   pretty?: boolean;
   /**
@@ -24,7 +26,7 @@ const escapeText = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 export function serializeDocument(doc: SvgDocument, options: SerializeOptions = {}): string {
   const root = doc.root;
   if (!root) throw new Error('Nothing to export');
-  const { metadata = true, pretty = false, renderAnimations } = options;
+  const { metadata = true, pretty = false, renderAnimations, clipboard = false } = options;
 
   // Elements that need an id in the file: animated ones and destinations.
   const needsId = new Set<NodeId>([...doc.animatedNodes(), ...doc.destinations.map((d) => d.nodeId)]);
@@ -53,7 +55,7 @@ export function serializeDocument(doc: SvgDocument, options: SerializeOptions = 
     const attrText = ordered.map(([k, v]) => ` ${k}="${escapeAttr(v)}"`).join('');
 
     const parts: string[] = [];
-    if (id === root.id && metadata) parts.push(indent(depth + 1) + metadataElement(doc, idOf));
+    if (id === root.id && metadata) parts.push(indent(depth + 1) + metadataElement(doc, idOf, clipboard));
     const anims = doc.animationsOf(id);
     if (anims.length && renderAnimations) parts.push(indent(depth + 1) + renderAnimations(node, anims));
 
@@ -95,7 +97,7 @@ function assignExportIds(doc: SvgDocument, needsId: Set<NodeId>): Map<NodeId, st
   return assigned;
 }
 
-function metadataElement(doc: SvgDocument, idOf: (node: ElementNode) => string | undefined): string {
+function metadataElement(doc: SvgDocument, idOf: (node: ElementNode) => string | undefined, clipboard: boolean): string {
   const animations: V2Metadata['animations'] = {};
   for (const nodeId of doc.animatedNodes()) {
     const id = idOf(doc.element(nodeId));
@@ -110,6 +112,7 @@ function metadataElement(doc: SvgDocument, idOf: (node: ElementNode) => string |
       if (!target) return [];
       return [{ id: d.id, target, name: d.name, animationId: d.animationId, createdAt: d.createdAt }];
     }),
+    ...(clipboard ? { clipboard: true } : {}),
   };
   return `<metadata id="${METADATA_ID}">${escapeText(JSON.stringify(data))}</metadata>`;
 }

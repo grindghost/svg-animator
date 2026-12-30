@@ -14,6 +14,8 @@ export interface ImportResult {
   subtree: Subtree;
   format: ImportFormat;
   warnings: string[];
+  /** Content copied from the editor (children in root user space). */
+  clipboard: boolean;
 }
 
 let destSeq = 0;
@@ -90,7 +92,7 @@ export function importText(text: string, fileName = ''): ImportResult {
   });
 
   stripGeneratedIds(subtree, format);
-  return { subtree, format, warnings };
+  return { subtree, format, warnings, clipboard: v2?.clipboard === true };
 }
 
 /**

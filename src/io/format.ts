@@ -27,6 +27,8 @@ export interface V2Metadata {
   /** SVG id → animations, in application order. */
   animations: Record<string, AnimationSpec[]>;
   destinations: V2Destination[];
+  /** Set on clipboard content: children are in the source document's root user space. */
+  clipboard?: boolean;
 }
 
 export function readV2Metadata(json: unknown): V2Metadata | null {
@@ -38,6 +40,7 @@ export function readV2Metadata(json: unknown): V2Metadata | null {
     version: m.version,
     animations: typeof m.animations === 'object' && m.animations ? m.animations : {},
     destinations: Array.isArray(m.destinations) ? m.destinations : [],
+    clipboard: m.clipboard === true,
   };
 }
 

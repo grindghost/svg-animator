@@ -1,0 +1,331 @@
+/**
+ * Pointer and wheel handling on the canvas: select, marquee, move, resize,
+ * pan and zoom. Every drag that changes the document is one transaction,
+ * so it undoes in one step and Escape cancels it.
+ */
+import { signal } from '@preact/signals';
+import { formatTransform, parseTransform, rectContains, rectsIntersect, translate, unionRects, type Matrix, type Point, type Rect } from '@/core/geometry';
+import { SetAttrsCommand } from '@/core/commands';
+import type { NodeId } from '@/core/model';
+import { activeTool, doc, history } from '@/state/editor';
+import { clearSelection, isSelectable, scope, scopeChildren, scopeLevel, select, selection, selectionSet, toggleSelected } from '@/state/selection';
+import { artboardBox, panBy, view, zoomAt } from '@/state/view';
+import { canvasBox, nodeAtEvent, parentToCanvas } from './stage';
+import { applyScreenTransform, resizeTransform, snapBox, snapLines, type Handle } from './transform-ops';
+
+// ---------- State the overlay draws ----------
+
+export const hoverId = signal<NodeId | null>(null);
+export const marquee = signal<Rect | null>(null);
+export const guides = signal<{ x: number | null; y: number | null }>({ x: null, y: null });
+export type GestureKind = 'idle' | 'pan' | 'move' | 'resize' | 'marquee';
+export const gesture = signal<GestureKind>('idle');
+export const spaceHeld = signal(false);
+
+const DRAG_THRESHOLD = 3;
+const SNAP_PX = 6;
+
+const GROUP_TAGS = new Set(['g', 'svg', 'a', 'switch']);
+
+/** Snapshot of the selected elements at gesture start: everything is computed from it, never incrementally. */
+interface TransformTarget {
+  id: NodeId;
+  own: Matrix;
+  parentToCanvas: Matrix;
+}
+
+function captureTargets(ids: readonly NodeId[]): TransformTarget[] {
+  return ids.flatMap((id) => {
+    const p = parentToCanvas(id);
+    return p ? [{ id, own: parseTransform(doc.element(id).attrs.transform), parentToCanvas: p }] : [];
+  });
+}
+
+/** Apply a canvas-space transform to every target (one merged command per gesture). */
+function transformTargets(targets: TransformTarget[], screen: Matrix, label: string): void {
+  const patches = new Map<NodeId, Record<string, string | null>>();
+  for (const t of targets) {
+    const next = formatTransform(applyScreenTransform(t.own, t.parentToCanvas, screen));
+    patches.set(t.id, { transform: next || null });
+  }
+  history.execute(new SetAttrsCommand(doc, patches, label));
+}
+
+export function selectionBox(ids: readonly NodeId[] = selection.value): Rect | null {
+  return unionRects(ids.flatMap((id) => canvasBox(id) ?? []));
+}
+
+/** Screen-space translation of the current selection (nudge, align later). */
+export function moveSelection(dx: number, dy: number, label = 'Move'): void {
+  const targets = captureTargets(selection.value);
+  if (!targets.length) return;
+  history.transact(label, () => transformTargets(targets, translate(dx, dy), label));
+}
+
+// ---------- Pointer handling ----------
+
+export function installCanvasInteraction(canvas: HTMLElement): () => void {
+  let cancel: (() => void) | null = null;
+
+  const local = (e: PointerEvent | WheelEvent | MouseEvent): Point => {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+
+  /** Track a drag; `onMove` gets the delta from the start once past the threshold. */
+  const drag = (
+    start: PointerEvent,
+    kind: GestureKind,
+    handlers: { begin?: () => void; move: (d: Point, e: PointerEvent) => void; end?: (moved: boolean) => void; abort?: () => void },
+    threshold = DRAG_THRESHOLD,
+  ) => {
+    const origin = { x: start.clientX, y: start.clientY };
+    let started = false;
+    canvas.setPointerCapture(start.pointerId);
+
+    const onMove = (e: PointerEvent) => {
+      const d = { x: e.clientX - origin.x, y: e.clientY - origin.y };
+      if (!started) {
+        if (Math.hypot(d.x, d.y) < threshold) return;
+        started = true;
+        gesture.value = kind;
+        handlers.begin?.();
+      }
+      handlers.move(d, e);
+    };
+    const finish = (aborted: boolean) => {
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('pointercancel', onCancel);
+      if (canvas.hasPointerCapture(start.pointerId)) canvas.releasePointerCapture(start.pointerId);
+      cancel = null;
+      gesture.value = 'idle';
+      guides.value = { x: null, y: null };
+      if (aborted) handlers.abort?.();
+      else handlers.end?.(started);
+    };
+    const onUp = () => finish(false);
+    const onCancel = () => finish(true);
+    canvas.addEventListener('pointermove', onMove);
+    canvas.addEventListener('pointerup', onUp);
+    canvas.addEventListener('pointercancel', onCancel);
+    cancel = () => finish(true);
+  };
+
+  const startPan = (e: PointerEvent) => {
+    let last = { x: 0, y: 0 };
+    drag(e, 'pan', {
+      move: (d) => {
+        panBy(d.x - last.x, d.y - last.y);
+        last = d;
+      },
+    }, 0);
+  };
+
+  const startMove = (e: PointerEvent) => {
+    let targets: TransformTarget[] = [];
+    let startBox: Rect | null = null;
+    let snap = snapLines([]);
+    drag(e, 'move', {
+      begin: () => {
+        targets = captureTargets(selection.value);
+        startBox = selectionBox();
+        const others = scopeChildren().filter((id) => !selectionSet.value.has(id));
+        const v = view.value;
+        const ab = artboardBox();
+        const artboard = { x: ab.x * v.zoom + v.panX, y: ab.y * v.zoom + v.panY, width: ab.width * v.zoom, height: ab.height * v.zoom };
+        snap = snapLines([artboard, ...others.flatMap((id) => canvasBox(id) ?? [])]);
+        history.begin('Move');
+      },
+      move: (d, ev) => {
+        if (!startBox) return;
+        let { x: dx, y: dy } = d;
+        if (ev.shiftKey) {
+          if (Math.abs(dx) > Math.abs(dy)) dy = 0;
+          else dx = 0;
+        }
+        if (!(ev.metaKey || ev.ctrlKey)) {
+          const s = snapBox({ ...startBox, x: startBox.x + dx, y: startBox.y + dy }, snap, SNAP_PX);
+          if (!ev.shiftKey || dy === 0) dx += s.dx;
+          if (!ev.shiftKey || dx === 0) dy += s.dy;
+          guides.value = { x: s.guideX, y: s.guideY };
+        } else guides.value = { x: null, y: null };
+        transformTargets(targets, translate(dx, dy), 'Move');
+      },
+      end: (moved) => {
+        if (moved && history.inTransaction) history.commit();
+      },
+      abort: () => {
+        if (history.inTransaction) history.rollback();
+      },
+    });
+  };
+
+  const startResize = (e: PointerEvent, handle: Handle) => {
+    let targets: TransformTarget[] = [];
+    let startBox: Rect | null = null;
+    drag(e, 'resize', {
+      begin: () => {
+        targets = captureTargets(selection.value);
+        startBox = selectionBox();
+        history.begin('Resize');
+      },
+      move: (d, ev) => {
+        if (!startBox) return;
+        const m = resizeTransform(startBox, handle, d, { keepAspect: ev.shiftKey, fromCenter: ev.altKey });
+        transformTargets(targets, m, 'Resize');
+      },
+      end: (moved) => {
+        if (moved && history.inTransaction) history.commit();
+      },
+      abort: () => {
+        if (history.inTransaction) history.rollback();
+      },
+    }, 0);
+  };
+
+  const startMarquee = (e: PointerEvent, additive: boolean) => {
+    const base = additive ? [...selection.value] : [];
+    const origin = local(e);
+    const boxes = new Map(scopeChildren().map((id) => [id, canvasBox(id)]));
+    drag(e, 'marquee', {
+      move: (d) => {
+        const rect = {
+          x: Math.min(origin.x, origin.x + d.x),
+          y: Math.min(origin.y, origin.y + d.y),
+          width: Math.abs(d.x),
+          height: Math.abs(d.y),
+        };
+        marquee.value = rect;
+        const hit = [...boxes].filter(([, b]) => b && rectsIntersect(rect, b)).map(([id]) => id);
+        select([...base, ...hit.filter((id) => !base.includes(id))]);
+      },
+      end: (moved) => {
+        marquee.value = null;
+        if (!moved && !additive) clearSelection();
+      },
+      abort: () => {
+        marquee.value = null;
+      },
+    });
+  };
+
+  /** Selectable node a click should act on. Cmd/Ctrl reaches the deepest element. */
+  const targetOf = (e: MouseEvent): NodeId | null => {
+    let hit = nodeAtEvent(e);
+    if (hit && doc.get(hit).kind === 'text') hit = doc.get(hit).parent;
+    if (!hit) return null;
+    if (e.metaKey || e.ctrlKey) {
+      for (let cur: NodeId | null = hit; cur; cur = doc.get(cur).parent) if (isSelectable(cur)) return cur;
+      return null;
+    }
+    const level = scopeLevel(hit);
+    if (level) return level;
+    // Clicked outside the entered group: leave it.
+    if (scope.value) {
+      scope.value = null;
+      return scopeLevel(hit);
+    }
+    return null;
+  };
+
+  const onPointerDown = (e: PointerEvent) => {
+    if (cancel) return;
+    if (e.button === 1 || spaceHeld.value || activeTool.value === 'hand') {
+      e.preventDefault();
+      return startPan(e);
+    }
+    if (e.button !== 0 || activeTool.value !== 'select' || doc.isEmpty) return;
+
+    const handle = (e.target as Element | null)?.closest?.('[data-handle]')?.getAttribute('data-handle') as Handle | null;
+    if (handle) return startResize(e, handle);
+
+    const target = targetOf(e);
+    const p = local(e);
+    if (target) {
+      if (e.shiftKey) toggleSelected(target);
+      else if (!selectionSet.value.has(target)) select([target]);
+      if (selectionSet.value.has(target)) startMove(e);
+      return;
+    }
+    const box = selectionBox();
+    if (box && !e.shiftKey && rectContains(box, p)) return startMove(e);
+    startMarquee(e, e.shiftKey);
+  };
+
+  const onDoubleClick = (e: MouseEvent) => {
+    if (activeTool.value !== 'select') return;
+    const level = targetOf(e);
+    if (!level || !GROUP_TAGS.has(doc.element(level).tag)) return;
+    // Enter the group and select what was under the pointer inside it.
+    scope.value = level;
+    const inner = scopeLevel(nodeAtEvent(e));
+    select(inner ? [inner] : []);
+  };
+
+  const onHover = (e: PointerEvent) => {
+    if (gesture.value !== 'idle' || activeTool.value !== 'select') {
+      hoverId.value = null;
+      return;
+    }
+    let hit = nodeAtEvent(e);
+    if (hit && doc.get(hit).kind === 'text') hit = doc.get(hit).parent;
+    hoverId.value = hit ? (e.metaKey || e.ctrlKey ? hit : scopeLevel(hit)) : null;
+  };
+
+  const onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    if (doc.isEmpty) return;
+    const p = local(e);
+    if (e.ctrlKey || e.metaKey) {
+      // Pinch on trackpads arrives as ctrl+wheel.
+      // Mouse wheels send big steps, trackpads small ones: cap each event.
+      const delta = Math.max(-50, Math.min(50, e.deltaY * (e.deltaMode === 1 ? 16 : 1)));
+      zoomAt(Math.exp(-delta * 0.008), p.x, p.y);
+    } else {
+      const k = e.deltaMode === 1 ? 16 : 1;
+      panBy(-(e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * k, -(e.shiftKey && !e.deltaX ? 0 : e.deltaY) * k);
+    }
+  };
+
+  const isTyping = (t: EventTarget | null) =>
+    t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.code === 'Space' && !isTyping(e.target)) {
+      if (!e.repeat) spaceHeld.value = true;
+      e.preventDefault();
+    }
+    if (e.key === 'Escape' && cancel) {
+      e.stopImmediatePropagation();
+      cancel();
+    }
+  };
+  const onKeyUp = (e: KeyboardEvent) => {
+    if (e.code === 'Space') spaceHeld.value = false;
+  };
+  const onBlur = () => (spaceHeld.value = false);
+  const onLeave = () => (hoverId.value = null);
+
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointermove', onHover);
+  canvas.addEventListener('pointerleave', onLeave);
+  canvas.addEventListener('dblclick', onDoubleClick);
+  canvas.addEventListener('wheel', onWheel, { passive: false });
+  // Capture so Escape cancels a drag before the global shortcut clears the selection.
+  window.addEventListener('keydown', onKeyDown, true);
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
+
+  return () => {
+    cancel?.();
+    canvas.removeEventListener('pointerdown', onPointerDown);
+    canvas.removeEventListener('pointermove', onHover);
+    canvas.removeEventListener('pointerleave', onLeave);
+    canvas.removeEventListener('dblclick', onDoubleClick);
+    canvas.removeEventListener('wheel', onWheel);
+    window.removeEventListener('keydown', onKeyDown, true);
+    window.removeEventListener('keyup', onKeyUp);
+    window.removeEventListener('blur', onBlur);
+  };
+}
