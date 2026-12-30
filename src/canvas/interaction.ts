@@ -3,7 +3,7 @@
  * pan and zoom. Every drag that changes the document is one transaction,
  * so it undoes in one step and Escape cancels it.
  */
-import { signal } from '@preact/signals';
+import { effect, signal } from '@preact/signals';
 import { formatTransform, parseTransform, rectContains, rectsIntersect, translate, unionRects, type Matrix, type Point, type Rect } from '@/core/geometry';
 import { SetAttrsCommand } from '@/core/commands';
 import type { NodeId } from '@/core/model';
@@ -11,6 +11,7 @@ import { activeTool, doc, history } from '@/state/editor';
 import { clearSelection, isSelectable, scope, scopeChildren, scopeLevel, select, selection, selectionSet, toggleSelected } from '@/state/selection';
 import { artboardBox, panBy, view, zoomAt } from '@/state/view';
 import { canvasBox, nodeAtEvent, parentToCanvas } from './stage';
+import { editText, finishPen, penActive, penBackspace, penDown, penHover, placeText, shapeDraw } from './draw';
 import { applyScreenTransform, resizeTransform, snapBox, snapLines, type Handle } from './transform-ops';
 
 // ---------- State the overlay draws ----------
@@ -18,7 +19,7 @@ import { applyScreenTransform, resizeTransform, snapBox, snapLines, type Handle 
 export const hoverId = signal<NodeId | null>(null);
 export const marquee = signal<Rect | null>(null);
 export const guides = signal<{ x: number | null; y: number | null }>({ x: null, y: null });
-export type GestureKind = 'idle' | 'pan' | 'move' | 'resize' | 'marquee';
+export type GestureKind = 'idle' | 'pan' | 'move' | 'resize' | 'marquee' | 'draw';
 export const gesture = signal<GestureKind>('idle');
 export const spaceHeld = signal(false);
 
@@ -232,6 +233,35 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
     });
   };
 
+  const startShape = (e: PointerEvent, tool: 'rect' | 'ellipse' | 'line') => {
+    const draw = shapeDraw(tool);
+    if (!draw) return;
+    const start = local(e);
+    const at = (d: Point) => ({ x: start.x + d.x, y: start.y + d.y });
+    drag(e, 'draw', {
+      begin: () => draw.begin(start),
+      move: (d, ev) => draw.move(at(d), ev.shiftKey, ev.altKey),
+      end: (moved) => (moved ? draw.end() : draw.click(start)),
+      abort: () => draw.abort(),
+    });
+  };
+
+  const startPen = (e: PointerEvent) => {
+    const start = local(e);
+    const onDrag = penDown(start);
+    if (!onDrag) return;
+    drag(e, 'draw', { move: (d) => onDrag({ x: start.x + d.x, y: start.y + d.y }) }, 2);
+  };
+
+  /** The <text> element under the pointer, if any. */
+  const textAt = (e: MouseEvent): NodeId | null => {
+    for (let cur = nodeAtEvent(e); cur; cur = doc.get(cur).parent) {
+      const node = doc.get(cur);
+      if (node.kind === 'element' && node.tag === 'text') return isSelectable(cur) ? cur : null;
+    }
+    return null;
+  };
+
   /** Selectable node a click should act on. Cmd/Ctrl reaches the deepest element. */
   const targetOf = (e: MouseEvent): NodeId | null => {
     let hit = nodeAtEvent(e);
@@ -257,7 +287,18 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
       e.preventDefault();
       return startPan(e);
     }
-    if (e.button !== 0 || activeTool.value !== 'select' || doc.isEmpty) return;
+    if (e.button !== 0 || doc.isEmpty) return;
+    const tool = activeTool.value;
+    if (tool === 'rect' || tool === 'ellipse' || tool === 'line') return startShape(e, tool);
+    if (tool === 'pen') return startPen(e);
+    if (tool === 'text') {
+      e.preventDefault(); // keep the focus for the text box
+      const text = textAt(e);
+      if (text && editText(text)) select([text]);
+      else placeText(local(e));
+      return;
+    }
+    if (tool !== 'select') return;
 
     const handle = (e.target as Element | null)?.closest?.('[data-handle]')?.getAttribute('data-handle') as Handle | null;
     if (handle) return startResize(e, handle);
@@ -276,7 +317,15 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
   };
 
   const onDoubleClick = (e: MouseEvent) => {
+    if (activeTool.value === 'pen') return finishPen();
     if (activeTool.value !== 'select') return;
+    // Double-click a text to type in it.
+    const text = textAt(e);
+    if (text && (selectionSet.value.has(text) || scopeLevel(text) === text)) {
+      select([text]);
+      editText(text);
+      return;
+    }
     const level = targetOf(e);
     if (!level || !GROUP_TAGS.has(doc.element(level).tag)) return;
     // Enter the group and select what was under the pointer inside it.
@@ -299,6 +348,7 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
   };
 
   const onHover = (e: PointerEvent) => {
+    if (activeTool.value === 'pen') penHover(local(e));
     if (gesture.value !== 'idle' || activeTool.value !== 'select') {
       hoverId.value = null;
       return;
@@ -334,13 +384,37 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
     if (e.key === 'Escape' && cancel) {
       e.stopImmediatePropagation();
       cancel();
+      return;
+    }
+    // The pen owns Enter, Escape and Backspace while a path is being drawn.
+    if (penActive() && !isTyping(e.target)) {
+      if (e.key === 'Enter' || e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        finishPen();
+      } else if (e.key === 'Backspace' || e.key === 'Delete') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        penBackspace();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        penBackspace();
+      }
     }
   };
   const onKeyUp = (e: KeyboardEvent) => {
     if (e.code === 'Space') spaceHeld.value = false;
   };
   const onBlur = () => (spaceHeld.value = false);
-  const onLeave = () => (hoverId.value = null);
+  const onLeave = () => {
+    hoverId.value = null;
+    penHover(null);
+  };
+  // Leaving the pen tool keeps the path drawn so far.
+  const stopPenEffect = effect(() => {
+    if (activeTool.value !== 'pen') finishPen(false, false);
+  });
 
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointermove', onHover);
@@ -354,6 +428,7 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
   window.addEventListener('blur', onBlur);
 
   return () => {
+    stopPenEffect();
     cancel?.();
     canvas.removeEventListener('pointerdown', onPointerDown);
     canvas.removeEventListener('pointermove', onHover);

@@ -3,6 +3,7 @@ import { selection } from '@/state/selection';
 import { view } from '@/state/view';
 import { gesture, guides, hoverId, marquee, selectionBox } from '@/canvas/interaction';
 import { canvasQuad } from '@/canvas/stage';
+import { penOverlay } from '@/canvas/draw';
 import { HANDLE_POS, HANDLES } from '@/canvas/transform-ops';
 import type { Point } from '@/core/geometry';
 
@@ -22,6 +23,7 @@ export function Overlay({ width, height }: { width: number; height: number }) {
   const hover = hoverId.value;
   const rect = marquee.value;
   const guide = guides.value;
+  const pen = penOverlay.value;
 
   const box = ids.length ? selectionBox(ids) : null;
   const quads = ids.map((id) => canvasQuad(id)).filter((q): q is Point[] => !!q);
@@ -66,6 +68,27 @@ export function Overlay({ width, height }: { width: number; height: number }) {
       {rect && <rect class="ov-marquee" x={rect.x} y={rect.y} width={rect.width} height={rect.height} />}
       {guide.x !== null && <line class="ov-guide" x1={guide.x} x2={guide.x} y1={0} y2={height} />}
       {guide.y !== null && <line class="ov-guide" x1={0} x2={width} y1={guide.y} y2={guide.y} />}
+      {pen && (
+        <g class="ov-pen">
+          {pen.rubber && <path class="ov-pen-rubber" d={pen.rubber} />}
+          {pen.handles.map(([a, b], i) => (
+            <g key={i}>
+              <line class="ov-pen-handle" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />
+              <circle class="ov-pen-knob" cx={b.x} cy={b.y} r={3} />
+            </g>
+          ))}
+          {pen.anchors.map((a, i) => (
+            <rect
+              key={i}
+              class={`ov-pen-anchor${i === 0 && pen.closeHint ? ' is-close' : ''}`}
+              x={a.x - 4}
+              y={a.y - 4}
+              width={8}
+              height={8}
+            />
+          ))}
+        </g>
+      )}
     </svg>
   );
 }

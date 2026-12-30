@@ -4,7 +4,8 @@ import { activeTool, doc, docVersion } from '@/state/editor';
 import { artboardBox, fitTo, view } from '@/state/view';
 import { attachStage, viewport } from '@/canvas/stage';
 import { gesture, installCanvasInteraction, spaceHeld } from '@/canvas/interaction';
-import { importFiles, pickFiles } from '../actions';
+import { importFiles, newDocument, pickFiles } from '../actions';
+import { TextEditor } from './TextEditor';
 import { Overlay } from './Overlay';
 import { animatedSvg, playing } from '../animation';
 
@@ -134,12 +135,16 @@ export function Canvas() {
     >
       <div ref={hostRef} class="stage" />
       {!empty && !isPlaying && <Overlay width={size.w} height={size.h} />}
+      {!empty && !isPlaying && <TextEditor />}
       {empty && (
         <div class="empty-state">
           <button class="dropzone" onClick={pickFiles}>
-            <span class="dropzone-title">Drop SVG files here, or click to open</span>
+            <span class="dropzone-title">Drop SVG files or images here, or click to open</span>
             <span class="muted">Also opens projects made with the previous version (.svganim).</span>
             <span class="muted">Everything stays in your browser. Nothing is uploaded.</span>
+          </button>
+          <button class="btn new-doc" onClick={() => newDocument()}>
+            or start from a blank canvas
           </button>
         </div>
       )}

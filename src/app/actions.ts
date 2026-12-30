@@ -4,6 +4,9 @@ import { reidentify, type ElementNode, type Subtree } from '@/core/model';
 import { dedupeIds, idsIn } from '@/io/ids';
 import { importFile, type ImportResult } from '@/io/import';
 import { animatedSvg } from './animation';
+import { fmt } from '@/canvas/draw';
+import { artboardBox } from '@/state/view';
+import { select } from '@/state/selection';
 import { dirty, doc, fileName, history, notify } from '@/state/editor';
 
 const IMPORTABLE = /\.(svg|svganim)$/i;
@@ -18,9 +21,11 @@ const FORMAT_NOTE: Partial<Record<ImportResult['format'], string>> = {
  * others are added into it as nested <svg> elements (undoable).
  */
 export async function importFiles(files: Iterable<File>): Promise<void> {
-  const list = [...files].filter((f) => IMPORTABLE.test(f.name) || f.type === 'image/svg+xml');
-  if (!list.length) {
-    notify('Only .svg and .svganim files can be opened.', 'warning');
+  const all = [...files];
+  const images = all.filter(isRasterImage);
+  const list = all.filter((f) => IMPORTABLE.test(f.name) || f.type === 'image/svg+xml');
+  if (!list.length && !images.length) {
+    notify('Open .svg or .svganim files, or add PNG, JPEG, GIF or WebP images.', 'warning');
     return;
   }
 
@@ -45,6 +50,107 @@ export async function importFiles(files: Iterable<File>): Promise<void> {
     }
     if (result.warnings.length) notify(`${file.name}: ${result.warnings.join('; ')}.`, 'warning', 7000);
   }
+  if (images.length) await placeImages(images);
+}
+
+// ---------- New document and images ----------
+
+/** Start from a blank artboard. */
+export function newDocument(width = 800, height = 600): void {
+  if (!doc.isEmpty && dirty.value && !confirm('Start a new document? Changes since your last export will be lost.')) return;
+  const root: ElementNode = {
+    kind: 'element',
+    id: doc.newId(),
+    tag: 'svg',
+    attrs: { viewBox: `0 0 ${width} ${height}`, width: String(width), height: String(height) },
+    children: [],
+    parent: null,
+  };
+  doc.load({ rootId: root.id, nodes: [root], animations: {}, destinations: [] });
+  history.clear();
+  fileName.value = 'Untitled.svg';
+  dirty.value = false;
+}
+
+const RASTER = /^image\/(png|jpe?g|gif|webp|avif)$/i;
+const isRasterImage = (f: File) => RASTER.test(f.type) || /\.(png|jpe?g|gif|webp|avif)$/i.test(f.name);
+const HEAVY_IMAGE = 3 * 1024 * 1024;
+
+function readDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+function naturalSize(url: string): Promise<{ w: number; h: number }> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve({ w: img.naturalWidth || 100, h: img.naturalHeight || 100 });
+    img.onerror = () => reject(new Error('not a readable image'));
+    img.src = url;
+  });
+}
+
+/**
+ * Embed raster images (as data URLs: the SVG stays one self-contained file).
+ * With no document open, the first image sets the artboard size.
+ */
+export async function placeImages(files: File[]): Promise<void> {
+  for (const file of files) {
+    let url: string;
+    let size: { w: number; h: number };
+    try {
+      url = await readDataUrl(file);
+      if (!/^data:image\/(png|jpe?g|gif|webp|avif);/i.test(url)) throw new Error('unsupported image type');
+      size = await naturalSize(url);
+    } catch (error) {
+      notify(`${file.name}: ${error instanceof Error ? error.message : 'could not be read.'}`, 'error');
+      continue;
+    }
+    if (doc.isEmpty) {
+      newDocument(size.w, size.h);
+      fileName.value = file.name.replace(/\.[^.]+$/, '') + '.svg';
+    }
+    const root = artboardBox();
+    // A first image fills its new artboard; later ones fit inside 60% of it, centered.
+    const fresh = doc.root!.children.length === 0;
+    const k = fresh ? 1 : Math.min(1, (root.width * 0.6) / size.w, (root.height * 0.6) / size.h);
+    const w = size.w * k;
+    const h = size.h * k;
+    const container = doc.rootId!;
+    const image: ElementNode = {
+      kind: 'element',
+      id: doc.newId(),
+      tag: 'image',
+      attrs: {
+        x: fmt(root.x + (root.width - w) / 2),
+        y: fmt(root.y + (root.height - h) / 2),
+        width: fmt(w),
+        height: fmt(h),
+        href: url,
+        preserveAspectRatio: 'xMidYMid meet',
+      },
+      children: [],
+      parent: null,
+    };
+    history.execute(new InsertCommand(doc, { rootId: image.id, nodes: [image], animations: {}, destinations: [] }, container, Infinity, `Add ${file.name}`));
+    select([image.id]);
+    if (file.size > HEAVY_IMAGE) {
+      notify(`${file.name} is large (${(file.size / 1048576).toFixed(1)} MB): it is embedded, so the exported SVG will be heavy too.`, 'warning', 7000);
+    }
+  }
+}
+
+export function pickImages(): void {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.multiple = true;
+  input.accept = 'image/png,image/jpeg,image/gif,image/webp,image/avif,.svg,image/svg+xml';
+  input.onchange = () => input.files && importFiles(input.files);
+  input.click();
 }
 
 function addIntoDocument(subtree: Subtree, name: string): void {
@@ -90,7 +196,7 @@ export function pickFiles(): void {
   const input = document.createElement('input');
   input.type = 'file';
   input.multiple = true;
-  input.accept = '.svg,.svganim,image/svg+xml';
+  input.accept = '.svg,.svganim,image/svg+xml,image/png,image/jpeg,image/gif,image/webp,image/avif';
   input.onchange = () => input.files && importFiles(input.files);
   input.click();
 }

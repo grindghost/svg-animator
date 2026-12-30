@@ -4,6 +4,7 @@ import { doc, docVersion, togglePanel } from '@/state/editor';
 import { selection } from '@/state/selection';
 import { AlignButtons, OrderButtons } from './ArrangeButtons';
 import { AnimationSection } from './AnimationEditor';
+import { AppearanceSection } from './Appearance';
 import { scope, select } from '@/state/selection';
 import { animationDef } from '@/anim/catalog';
 
@@ -69,6 +70,7 @@ export function Inspector() {
           </div>
         </section>
       )}
+      {selected.length > 0 && <AppearanceSection ids={selected.map((n) => n.id)} />}
       {selected.length > 0 && <AnimationSection ids={selected.map((n) => n.id)} />}
       {!selected.length && (
       <>

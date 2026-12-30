@@ -272,7 +272,14 @@ button {
   inset: 0;
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 12px;
   pointer-events: none;
+}
+
+.new-doc {
+  pointer-events: auto;
+  color: var(--accent);
 }
 
 .dropzone {
@@ -627,6 +634,56 @@ button {
 .ov-guide {
   stroke: #ec4899;
   stroke-width: 1;
+}
+
+.ov-pen-rubber {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.ov-pen-handle {
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.ov-pen-knob {
+  fill: #fff;
+  stroke: var(--accent);
+}
+
+.ov-pen-anchor {
+  fill: #fff;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.ov-pen-anchor.is-close {
+  fill: var(--accent);
+}
+
+/* ---------- Text editing ---------- */
+
+.text-editor {
+  position: absolute;
+  z-index: 6;
+  min-width: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 1px dashed var(--accent);
+  outline-offset: 2px;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--accent);
+  line-height: 1;
+  white-space: pre;
+}
+
+.text-editor::selection {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  color: transparent;
 }
 
 /* ---------- Zoom ---------- */
@@ -1064,4 +1121,36 @@ button {
 
 .list-button:hover {
   background: var(--surface-hover);
+}
+
+/* ---------- Appearance ---------- */
+
+.anim-body.flush {
+  padding: 0;
+}
+
+.swatch {
+  flex: none;
+  width: 28px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: none;
+  cursor: pointer;
+}
+
+.swatch::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+
+.swatch::-webkit-color-swatch {
+  border: 0;
+  border-radius: 3px;
+}
+
+.paint-value {
+  flex: 1;
+  color: var(--muted);
+  font-size: 11px;
 }

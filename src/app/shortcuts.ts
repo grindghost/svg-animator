@@ -1,6 +1,6 @@
 import { activeTool, history, panelsVisible, togglePanel, TOOLS } from '@/state/editor';
 import { escape, selection } from '@/state/selection';
-import { exportSvg, pickFiles } from './actions';
+import { exportSvg, pickFiles, pickImages } from './actions';
 import { deleteSelection, duplicateSelection, nudge, selectAll } from './edit';
 import { alignSelection, groupSelection, orderSelection, toggleHiddenSelection, ungroupSelection, zoomToSelection } from './arrange';
 import type { AlignMode } from '@/canvas/align';
@@ -77,6 +77,7 @@ export function installShortcuts(): () => void {
     if (e.code === 'BracketRight') return run(() => togglePanel('inspector'));
 
     const tool = TOOLS.find((t) => t.key === key);
+    if (tool?.id === 'image') return run(pickImages);
     if (tool) activeTool.value = tool.id;
   };
 
