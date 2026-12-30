@@ -192,3 +192,48 @@ export class SetTextCommand implements Command {
     return true;
   }
 }
+
+/**
+ * Replace an element's attributes patch and all of its children at once
+ * (a laid-out text box). Successive replacements of the same element merge.
+ */
+export class ReplaceContentCommand implements Command {
+  private previousAttrs: AttrPatch | null = null;
+  private removed: { subtree: Subtree; parentId: NodeId; index: number }[] | null = null;
+
+  constructor(
+    private readonly doc: SvgDocument,
+    private readonly id: NodeId,
+    private attrs: AttrPatch,
+    private children: Subtree[],
+    readonly label = 'Edit text',
+  ) {}
+
+  do(): void {
+    const prevAttrs = this.doc.setAttrs(this.id, this.attrs);
+    const removed = [...this.doc.element(this.id).children].map((child) => this.doc.remove(child));
+    this.previousAttrs ??= prevAttrs;
+    this.removed ??= removed;
+    this.children.forEach((subtree, i) => this.doc.insert(subtree, this.id, i));
+  }
+
+  undo(): void {
+    for (const subtree of this.children) this.doc.remove(subtree.rootId);
+    if (this.removed) {
+      for (let i = this.removed.length - 1; i >= 0; i--) {
+        const { subtree, parentId, index } = this.removed[i]!;
+        this.doc.insert(subtree, parentId, index);
+      }
+    }
+    if (this.previousAttrs) this.doc.setAttrs(this.id, this.previousAttrs);
+  }
+
+  merge(next: Command): boolean {
+    if (!(next instanceof ReplaceContentCommand) || next.doc !== this.doc || next.id !== this.id) return false;
+    // Keys we set before but `next` doesn't must still be restored on undo: previousAttrs keeps them.
+    for (const [k, v] of Object.entries(next.previousAttrs ?? {})) if (!(k in (this.previousAttrs ?? {}))) (this.previousAttrs ??= {})[k] = v;
+    this.attrs = next.attrs;
+    this.children = next.children;
+    return true;
+  }
+}

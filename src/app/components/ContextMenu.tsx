@@ -9,6 +9,8 @@ import { deleteSelection, duplicateSelection, menuCopy, menuPaste, selectAll } f
 import { kbd } from '../keys';
 import { zoomActual, zoomFit } from './ZoomControls';
 import { AlignButtons, ORDER_KEYS } from './ArrangeButtons';
+import { artboardEditing, fitArtboardToContent } from '@/canvas/artboard';
+import { clearSelection } from '@/state/selection';
 
 type Entry = { label: string; keys?: string; run: () => void; disabled?: boolean; danger?: boolean } | 'separator' | 'align';
 
@@ -20,6 +22,9 @@ function entries(count: number): Entry[] {
       'separator',
       { label: 'Zoom to fit', keys: 'shift+1', run: zoomFit },
       { label: 'Zoom to 100%', keys: 'shift+0', run: zoomActual },
+      'separator',
+      { label: 'Resize artboard', run: startArtboardResize },
+      { label: 'Fit artboard to content', run: () => void fitArtboardToContent() },
     ];
   }
   const order = (op: OrderOp): Entry => ({ label: ORDER_LABELS[op], keys: ORDER_KEYS[op], run: () => orderSelection(op) });
@@ -46,6 +51,11 @@ function entries(count: number): Entry[] {
 }
 
 const close = () => (contextMenuRequest.value = null);
+
+export function startArtboardResize(): void {
+  clearSelection();
+  artboardEditing.value = true;
+}
 
 export function ContextMenu() {
   const request = contextMenuRequest.value;

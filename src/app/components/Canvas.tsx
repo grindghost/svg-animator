@@ -6,6 +6,7 @@ import { attachStage, viewport } from '@/canvas/stage';
 import { gesture, installCanvasInteraction, spaceHeld } from '@/canvas/interaction';
 import { importFiles, newDocument, pickFiles } from '../actions';
 import { TextEditor } from './TextEditor';
+import { artboardEditing } from '@/canvas/artboard';
 import { Overlay } from './Overlay';
 import { animatedSvg, playing } from '../animation';
 
@@ -111,7 +112,7 @@ export function Canvas() {
   return (
     <main
       ref={canvasRef}
-      class={`canvas${dragging ? ' is-dragging' : ''}${panning ? ' is-panning' : ''}${gesture.value === 'pan' ? ' is-grabbing' : ''}`}
+      class={`canvas${dragging ? ' is-dragging' : ''}${panning ? ' is-panning' : ''}${gesture.value === 'pan' ? ' is-grabbing' : ''}${gesture.value === 'rotate' ? ' is-rotating' : ''}`}
       data-tool={activeTool.value}
       onPointerDownCapture={(e) => {
         // While playing, a click on the canvas just goes back to editing.
@@ -136,6 +137,16 @@ export function Canvas() {
       <div ref={hostRef} class="stage" />
       {!empty && !isPlaying && <Overlay width={size.w} height={size.h} />}
       {!empty && !isPlaying && <TextEditor />}
+      {!empty && !isPlaying && artboardEditing.value && (
+        <div class="mode-hint floating" role="status">
+          <span>
+            <strong>Resize the artboard</strong> by dragging its handles · Shift keeps the ratio · Alt from the center
+          </span>
+          <button class="btn btn-primary small" onClick={() => (artboardEditing.value = false)}>
+            Done
+          </button>
+        </div>
+      )}
       {empty && (
         <div class="empty-state">
           <button class="dropzone" onClick={pickFiles}>

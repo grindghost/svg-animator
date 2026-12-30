@@ -1,13 +1,26 @@
 import { docVersion } from '@/state/editor';
 import { selection } from '@/state/selection';
 import { view } from '@/state/view';
-import { gesture, guides, hoverId, marquee, selectionBox } from '@/canvas/interaction';
+import { framePoint, gesture, guides, hoverId, marquee, rotation, selectionFrame } from '@/canvas/interaction';
 import { canvasQuad } from '@/canvas/stage';
-import { penOverlay } from '@/canvas/draw';
-import { HANDLE_POS, HANDLES } from '@/canvas/transform-ops';
+import { penOverlay, textEditing } from '@/canvas/draw';
+import { artboardEditing } from '@/canvas/artboard';
+import { artboardCanvasRect } from '@/canvas/interaction';
+import { artboardBox } from '@/state/view';
+import { HANDLE_POS, HANDLES, type Handle } from '@/canvas/transform-ops';
 import type { Point } from '@/core/geometry';
 
 const poly = (pts: Point[]) => pts.map((p) => `${p.x},${p.y}`).join(' ');
+const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/** Resize cursors by direction, every 45° starting east. */
+const CURSORS = ['ew', 'nwse', 'ns', 'nesw', 'ew', 'nwse', 'ns', 'nesw'];
+
+/** The resize cursor for a handle, turned with the frame. */
+function cursorFor(center: Point, at: Point): string {
+  const deg = (Math.atan2(at.y - center.y, at.x - center.x) * 180) / Math.PI;
+  return `${CURSORS[((Math.round(deg / 45) % 8) + 8) % 8]}-resize`;
+}
 
 /**
  * Editor UI drawn above the artboard, in canvas pixels: hover outline,
@@ -24,44 +37,104 @@ export function Overlay({ width, height }: { width: number; height: number }) {
   const rect = marquee.value;
   const guide = guides.value;
   const pen = penOverlay.value;
+  const turning = rotation.value;
+  const editingArtboard = artboardEditing.value;
 
-  const box = ids.length ? selectionBox(ids) : null;
+  if (editingArtboard) {
+    const ab = artboardCanvasRect();
+    const size = artboardBox();
+    return (
+      <svg class="overlay" width={width} height={height} aria-hidden="true">
+        <rect class="ov-artboard" x={ab.x} y={ab.y} width={ab.width} height={ab.height} />
+        {HANDLES.map((h) => {
+          const [fx, fy] = HANDLE_POS[h];
+          return (
+            <rect
+              key={h}
+              class={`ov-handle h-${h}`}
+              data-artboard-handle={h}
+              x={ab.x + ab.width * fx - 5}
+              y={ab.y + ab.height * fy - 5}
+              width={10}
+              height={10}
+            />
+          );
+        })}
+        <g class="ov-size" transform={`translate(${ab.x + ab.width / 2} ${ab.y + ab.height + 20})`}>
+          <rect x={-44} y={-11} width={88} height={18} rx={4} />
+          <text text-anchor="middle" y={2}>{`${round(size.width)} × ${round(size.height)}`}</text>
+        </g>
+      </svg>
+    );
+  }
+
+  const frame = ids.length && !textEditing.value ? selectionFrame(ids) : null;
   const quads = ids.map((id) => canvasQuad(id)).filter((q): q is Point[] => !!q);
   const hoverQuad = hover && !ids.includes(hover) ? canvasQuad(hover) : null;
   const zoom = view.value.zoom;
-  const showHandles = box && kind !== 'move' && kind !== 'marquee';
+  const showHandles = !!frame && kind !== 'move' && kind !== 'marquee' && kind !== 'rotate';
+  // Frame corners (nw, ne, se, sw), center, on-screen side lengths and angle.
+  const corners = frame ? [framePoint(frame, 0, 0), framePoint(frame, 1, 0), framePoint(frame, 1, 1), framePoint(frame, 0, 1)] : null;
+  const center = frame ? framePoint(frame, 0.5, 0.5) : null;
+  const frameW = corners ? dist(corners[0]!, corners[1]!) : 0;
+  const frameH = corners ? dist(corners[0]!, corners[3]!) : 0;
+  const angle = corners ? (Math.atan2(corners[1]!.y - corners[0]!.y, corners[1]!.x - corners[0]!.x) * 180) / Math.PI : 0;
 
   return (
     <svg class="overlay" width={width} height={height} aria-hidden="true">
       {hoverQuad && <polygon class="ov-hover" points={poly(hoverQuad)} />}
       {quads.length > 1 && quads.map((q, i) => <polygon key={i} class="ov-item" points={poly(q)} />)}
-      {quads.length === 1 && quads[0]!.length && <polygon class="ov-item" points={poly(quads[0]!)} />}
-      {box && <rect class="ov-box" x={box.x} y={box.y} width={box.width} height={box.height} />}
+      {frame && <polygon class="ov-box" points={poly(corners!)} />}
       {showHandles &&
-        HANDLES.map((h) => {
-          const [fx, fy] = HANDLE_POS[h];
-          // A horizontal line only resizes along x, a vertical one along y.
-          if (box.height < 1 && h !== 'e' && h !== 'w') return null;
-          if (box.width < 1 && h !== 'n' && h !== 's') return null;
-          // Skip edge handles on boxes too small to grab them apart.
-          if (box.height >= 1 && box.width >= 1 && ((fx === 0.5 && box.width < 24) || (fy === 0.5 && box.height < 24))) return null;
+        // Rotate zones just outside each corner, under the resize handles.
+        corners!.map((c, i) => {
+          const len = dist(c, center!) || 1;
           return (
-            <rect
-              key={h}
-              class={`ov-handle h-${h}`}
-              data-handle={h}
-              x={box.x + box.width * fx - 4}
-              y={box.y + box.height * fy - 4}
-              width={8}
-              height={8}
+            <circle
+              key={`r${i}`}
+              class="ov-rotate"
+              data-rotate=""
+              cx={c.x + ((c.x - center!.x) / len) * 10}
+              cy={c.y + ((c.y - center!.y) / len) * 10}
+              r={11}
             />
           );
         })}
-      {box && kind !== 'marquee' && (
-        <g class="ov-size" transform={`translate(${box.x + box.width / 2} ${box.y + box.height + 18})`}>
+      {showHandles &&
+        HANDLES.map((h: Handle) => {
+          const [fx, fy] = HANDLE_POS[h];
+          // A flat shape only resizes along its length.
+          if (frameH < 1 && fy !== 0.5) return null;
+          if (frameW < 1 && fx !== 0.5) return null;
+          if (frameH < 1 && frameW < 1) return null;
+          // Skip edge handles on boxes too small to grab them apart.
+          if (frameH >= 1 && frameW >= 1 && ((fx === 0.5 && frameW < 24) || (fy === 0.5 && frameH < 24))) return null;
+          const at = framePoint(frame!, fx, fy);
+          return (
+            <rect
+              key={h}
+              class="ov-handle"
+              data-handle={h}
+              x={-4}
+              y={-4}
+              width={8}
+              height={8}
+              transform={`translate(${at.x} ${at.y}) rotate(${angle})`}
+              style={{ cursor: cursorFor(center!, at) }}
+            />
+          );
+        })}
+      {turning && (
+        <g class="ov-size" transform={`translate(${turning.pivot.x} ${turning.pivot.y})`}>
+          <rect x={-24} y={-9} width={48} height={18} rx={4} />
+          <text text-anchor="middle" y={1}>{`${Math.round(turning.angle)}°`}</text>
+        </g>
+      )}
+      {frame && kind !== 'marquee' && kind !== 'rotate' && (
+        <g class="ov-size" transform={`translate(${center!.x} ${Math.max(...corners!.map((c) => c.y)) + 18})`}>
           <rect x={-36} y={-11} width={72} height={18} rx={4} />
           <text text-anchor="middle" y={2}>
-            {`${round(box.width / zoom)} × ${round(box.height / zoom)}`}
+            {`${round(frameW / zoom)} × ${round(frameH / zoom)}`}
           </text>
         </g>
       )}

@@ -1,67 +1,18 @@
 /** Inspector section: the animations of the selected element, with their settings. */
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Section, SegmentedField, SelectField, SliderField, ToggleField } from './Fields';
 import { animationDef, ANIMATIONS, GROUPS, withDefaults, type AnimationDef, type ParamDef } from '@/anim/catalog';
 import type { AnimationSpec, NodeId } from '@/core/model';
 import { doc, history } from '@/state/editor';
-import { addAnimation, beginLiveEdit, endLiveEdit, moveAnimation, playing, removeAnimation, updateAnimation } from '../animation';
+import { addAnimation, moveAnimation, playing, removeAnimation, togglePlay, updateAnimation } from '../animation';
 
 const REPEATS: [number, string][] = [[0, 'Forever'], [1, 'Once'], [2, '2 times'], [3, '3 times'], [5, '5 times'], [10, '10 times']];
-
-const round = (v: number, step: number) => {
-  const decimals = Math.max(0, -Math.floor(Math.log10(step)));
-  return Number(v.toFixed(Math.min(decimals + 1, 4)));
-};
-
-/** Slider + number box. Dragging the slider is one undo step. */
-function NumberField(props: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  unit?: string;
-  onChange: (v: number, live: boolean) => void;
-}) {
-  const { label, value, min, max, step, unit } = props;
-  const clamp = (v: number) => Math.min(max, Math.max(min, v));
-  return (
-    <label class="field">
-      <span class="field-label">{label}</span>
-      <span class="field-control">
-        <input
-          type="range"
-          min={min}
-          max={max}
-          step={step}
-          value={clamp(value)}
-          onPointerDown={() => beginLiveEdit(`Change ${label.toLowerCase()}`)}
-          onInput={(e) => props.onChange(Number((e.target as HTMLInputElement).value), true)}
-          onChange={endLiveEdit}
-          onBlur={endLiveEdit}
-        />
-        <input
-          type="number"
-          class="field-number"
-          min={min}
-          max={max}
-          step={step}
-          value={round(value, step)}
-          onChange={(e) => {
-            const v = Number((e.target as HTMLInputElement).value);
-            if (Number.isFinite(v)) props.onChange(clamp(v), false);
-          }}
-        />
-        {unit && <span class="field-unit">{unit}</span>}
-      </span>
-    </label>
-  );
-}
 
 function PathField({ id, value, onChange }: { id: NodeId; value: string; onChange: (d: string) => void }) {
   const paths = [...doc.walk()].filter((n) => n.kind === 'element' && n.tag === 'path' && n.id !== id && n.attrs.d);
   return (
-    <div class="field field-column">
-      <span class="field-label">Path</span>
+    <div class="fld">
+      <span class="fld-label">Path</span>
       <select
         class="select"
         value=""
@@ -86,48 +37,23 @@ function PathField({ id, value, onChange }: { id: NodeId; value: string; onChang
         value={value}
         onChange={(e) => onChange((e.target as HTMLTextAreaElement).value.trim())}
       />
-      {!value && <p class="muted small">The element follows this path, its center on the line.</p>}
+      <p class="fld-help">{value ? 'The center of the element follows this line.' : 'Paste path data, or copy the shape of a path in the drawing.'}</p>
     </div>
   );
 }
 
 function ParamField({ def, pd, spec, nodeId }: { def: AnimationDef; pd: ParamDef; spec: AnimationSpec; nodeId: NodeId }) {
   const params = withDefaults(def, spec.params);
-  const set = (value: number | string | boolean, live = false) => {
-    if (live) beginLiveEdit(`Change ${pd.label.toLowerCase()}`);
-    updateAnimation(nodeId, spec.id, { params: { [pd.key]: value } }, `Change ${pd.label.toLowerCase()}`);
-  };
+  const set = (value: number | string | boolean) => updateAnimation(nodeId, spec.id, { params: { [pd.key]: value } }, `Change ${pd.label.toLowerCase()}`);
   switch (pd.kind) {
     case 'number':
-      return <NumberField label={pd.label} value={params[pd.key] as number} min={pd.min} max={pd.max} step={pd.step} unit={pd.unit} onChange={(v, live) => set(v, live)} />;
+      return <SliderField label={pd.label} value={params[pd.key] as number} min={pd.min} max={pd.max} step={pd.step} unit={pd.unit} onChange={set} />;
     case 'choice':
-      return (
-        <label class="field">
-          <span class="field-label">{pd.label}</span>
-          <span class="segmented" role="radiogroup" aria-label={pd.label}>
-            {pd.options.map((o) => (
-              <button
-                key={o.value}
-                role="radio"
-                aria-checked={params[pd.key] === o.value}
-                class={params[pd.key] === o.value ? 'is-on' : ''}
-                onClick={() => set(o.value)}
-              >
-                {o.label}
-              </button>
-            ))}
-          </span>
-        </label>
-      );
+      return <SegmentedField label={pd.label} value={params[pd.key] as string} options={pd.options} onChange={set} />;
     case 'toggle':
-      return (
-        <label class="field field-toggle">
-          <input type="checkbox" checked={params[pd.key] as boolean} onChange={(e) => set((e.target as HTMLInputElement).checked)} />
-          <span>{pd.label}</span>
-        </label>
-      );
+      return <ToggleField label={pd.label} checked={params[pd.key] as boolean} onChange={set} />;
     case 'path':
-      return <PathField id={nodeId} value={params[pd.key] as string} onChange={(d) => set(d)} />;
+      return <PathField id={nodeId} value={params[pd.key] as string} onChange={set} />;
   }
 }
 
@@ -139,76 +65,60 @@ function summary(spec: AnimationSpec): string {
 
 function AnimationCard({ nodeId, spec, index, count, open, toggle }: { nodeId: NodeId; spec: AnimationSpec; index: number; count: number; open: boolean; toggle: () => void }) {
   const def = animationDef(spec.type);
+  const name = def?.label ?? spec.type;
   const update = (patch: Partial<AnimationSpec>, label: string) => updateAnimation(nodeId, spec.id, patch, label);
   return (
     <div class={`anim-card${open ? ' is-open' : ''}`}>
       <div class="anim-head">
         <button class="anim-title" aria-expanded={open} onClick={toggle}>
-          <span class="anim-twisty">{open ? '▾' : '▸'}</span>
-          <span class="anim-name">{def?.label ?? spec.type}</span>
+          <svg class="anim-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+            <path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span class="anim-name">{name}</span>
           <span class="anim-summary">{summary(spec)}</span>
         </button>
-        {count > 1 && (
-          <>
-            <button class="icon-btn tiny" title="Move up (applied first)" disabled={index === 0} onClick={() => moveAnimation(nodeId, spec.id, -1)}>
-              ↑
-            </button>
-            <button class="icon-btn tiny" title="Move down" disabled={index === count - 1} onClick={() => moveAnimation(nodeId, spec.id, 1)}>
-              ↓
-            </button>
-          </>
-        )}
-        <button class="icon-btn tiny" title="Remove animation" aria-label={`Remove ${def?.label ?? spec.type}`} onClick={() => removeAnimation(nodeId, spec.id)}>
-          ×
-        </button>
+        <span class="anim-actions">
+          {count > 1 && (
+            <>
+              <button class="icon-btn tiny" title="Move up (applied first)" aria-label={`Move ${name} up`} disabled={index === 0} onClick={() => moveAnimation(nodeId, spec.id, -1)}>
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 9.5v-7M3 5.5l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </button>
+              <button class="icon-btn tiny" title="Move down" aria-label={`Move ${name} down`} disabled={index === count - 1} onClick={() => moveAnimation(nodeId, spec.id, 1)}>
+                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.5v7M3 6.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </button>
+            </>
+          )}
+          <button class="icon-btn tiny danger" title="Remove animation" aria-label={`Remove ${name}`} onClick={() => removeAnimation(nodeId, spec.id)}>
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
+          </button>
+        </span>
       </div>
       {open && (
         <div class="anim-body">
-          {!def && <p class="muted small">This animation type isn't known to this version. It is kept in the file as it is.</p>}
+          {!def && <p class="fld-help">This animation type isn't known to this version. It is kept in the file as it is.</p>}
           {def && (
             <>
-              <NumberField
-                label="Duration"
-                value={spec.duration}
-                min={0.1}
-                max={30}
-                step={0.1}
-                unit="s"
-                onChange={(v, live) => {
-                  if (live) beginLiveEdit('Change duration');
-                  update({ duration: Math.max(0.05, v) }, 'Change duration');
-                }}
-              />
-              <NumberField
-                label="Delay"
-                value={spec.delay ?? 0}
-                min={0}
-                max={10}
-                step={0.1}
-                unit="s"
-                onChange={(v, live) => {
-                  if (live) beginLiveEdit('Change delay');
-                  update({ delay: Math.max(0, v) }, 'Change delay');
-                }}
-              />
-              <label class="field">
-                <span class="field-label">Repeat</span>
-                <select
-                  class="select"
-                  value={String(spec.repeat ?? 0)}
-                  onChange={(e) => update({ repeat: Number((e.target as HTMLSelectElement).value) }, 'Change repeat')}
-                >
+              <div class="anim-group">
+                <span class="anim-group-title">Timing</span>
+                <SliderField label="Duration" value={spec.duration} min={0.1} max={10} inputMax={120} step={0.1} unit="s" onChange={(v) => update({ duration: Math.max(0.05, v) }, 'Change duration')} />
+                <SliderField label="Delay" value={spec.delay ?? 0} min={0} max={10} inputMax={120} step={0.1} unit="s" onChange={(v) => update({ delay: Math.max(0, v) }, 'Change delay')} />
+                <SelectField label="Repeat" value={String(spec.repeat ?? 0)} onChange={(v) => update({ repeat: Number(v) }, 'Change repeat')}>
                   {REPEATS.map(([v, l]) => (
                     <option key={v} value={v}>
                       {l}
                     </option>
                   ))}
                   {spec.repeat && !REPEATS.some(([v]) => v === spec.repeat) ? <option value={spec.repeat}>{spec.repeat} times</option> : null}
-                </select>
-              </label>
-              {def.params.map((pd) => (
-                <ParamField key={pd.key} def={def} pd={pd} spec={spec} nodeId={nodeId} />
-              ))}
+                </SelectField>
+              </div>
+              {def.params.length > 0 && (
+                <div class="anim-group">
+                  <span class="anim-group-title">Settings</span>
+                  {def.params.map((pd) => (
+                    <ParamField key={pd.key} def={def} pd={pd} spec={spec} nodeId={nodeId} />
+                  ))}
+                </div>
+              )}
             </>
           )}
         </div>
@@ -217,35 +127,54 @@ function AnimationCard({ nodeId, spec, index, count, open, toggle }: { nodeId: N
   );
 }
 
+/** "+ Add animation" button that opens a picker of every animation, by group. */
 function AddAnimation({ ids, onAdded }: { ids: readonly NodeId[]; onAdded: (animationId: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    ref.current?.querySelector<HTMLButtonElement>('.anim-pick')?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [open]);
+
+  const add = (type: string) => {
+    let last = '';
+    history.transact(ids.length > 1 ? `Add animation to ${ids.length} elements` : 'Add animation', () => {
+      for (const id of ids) last = addAnimation(id, type).id;
+    });
+    setOpen(false);
+    onAdded(last);
+  };
+
   return (
-    <select
-      class="select add-animation"
-      value=""
-      aria-label="Add animation"
-      onChange={(e) => {
-        const select = e.target as HTMLSelectElement;
-        const type = select.value;
-        select.value = '';
-        if (!type) return;
-        let last = '';
-        history.transact(ids.length > 1 ? `Add animation to ${ids.length} elements` : 'Add animation', () => {
-          for (const id of ids) last = addAnimation(id, type).id;
-        });
-        onAdded(last);
-      }}
-    >
-      <option value="">+ Add animation…</option>
-      {GROUPS.map((g) => (
-        <optgroup key={g} label={g}>
-          {ANIMATIONS.filter((a) => a.group === g).map((a) => (
-            <option key={a.type} value={a.type}>
-              {a.label}
-            </option>
+    <div class="anim-add" ref={ref}>
+      <button class={`anim-add-btn${open ? ' is-open' : ''}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span aria-hidden="true">{open ? '×' : '+'}</span> {open ? 'Close' : ids.length > 1 ? `Add animation to ${ids.length} elements` : 'Add animation'}
+      </button>
+      {open && (
+        <div class="anim-picker" role="menu" aria-label="Animations">
+          {GROUPS.map((g) => (
+            <div key={g} class="anim-picker-group">
+              <span class="anim-group-title">{g}</span>
+              <div class="anim-picker-grid">
+                {ANIMATIONS.filter((a) => a.group === g).map((a) => (
+                  <button key={a.type} role="menuitem" class="anim-pick" onClick={() => add(a.type)}>
+                    {a.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
-        </optgroup>
-      ))}
-    </select>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -253,11 +182,10 @@ export function AnimationSection({ ids }: { ids: readonly NodeId[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
   if (ids.length !== 1) {
     return (
-      <section class="section">
-        <h3 class="section-title">Animations</h3>
+      <Section title="Animations">
         <AddAnimation ids={ids} onAdded={() => undefined} />
-        <p class="muted small">Adds the same animation to each selected element. Select one element to fine-tune it.</p>
-      </section>
+        <p class="fld-help">Adds the same animation to each selected element. Select a single element to fine-tune it.</p>
+      </Section>
     );
   }
   const id = ids[0]!;
@@ -265,16 +193,26 @@ export function AnimationSection({ ids }: { ids: readonly NodeId[] }) {
   // Untouched: a single animation starts open. '' = the user closed it.
   const open = openId === null ? (anims.length === 1 ? anims[0]!.id : null) : anims.some((a) => a.id === openId) ? openId : null;
   return (
-    <section class="section">
-      <h3 class="section-title">
-        Animations
-        {anims.length > 0 && !playing.value && <span class="muted small"> · press Play to preview</span>}
-      </h3>
-      {anims.map((a, i) => (
-        <AnimationCard key={a.id} nodeId={id} spec={a} index={i} count={anims.length} open={open === a.id} toggle={() => setOpenId(open === a.id ? '' : a.id)} />
-      ))}
+    <Section
+      title="Animations"
+      hint={anims.length ? String(anims.length) : undefined}
+      actions={
+        anims.length > 0 && (
+          <button class="btn small btn-ghost" onClick={() => togglePlay()}>
+            {playing.value ? 'Stop' : 'Preview'}
+          </button>
+        )
+      }
+    >
+      {anims.length > 0 && (
+        <div class="anim-list">
+          {anims.map((a, i) => (
+            <AnimationCard key={a.id} nodeId={id} spec={a} index={i} count={anims.length} open={open === a.id} toggle={() => setOpenId(open === a.id ? '' : a.id)} />
+          ))}
+        </div>
+      )}
       <AddAnimation ids={ids} onAdded={setOpenId} />
-      {anims.length > 1 && <p class="muted small">Animations stack: the first one wraps the others.</p>}
-    </section>
+      {anims.length > 1 && <p class="fld-help">Animations stack: the first one wraps the others.</p>}
+    </Section>
   );
 }

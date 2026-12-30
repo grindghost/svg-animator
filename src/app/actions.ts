@@ -4,6 +4,8 @@ import { reidentify, type ElementNode, type Subtree } from '@/core/model';
 import { dedupeIds, idsIn } from '@/io/ids';
 import { importFile, type ImportResult } from '@/io/import';
 import { animatedSvg } from './animation';
+import { addFontCss } from '@/text/fonts';
+import { finishEditing } from '@/text/session';
 import { fmt } from '@/canvas/draw';
 import { artboardBox } from '@/state/view';
 import { select } from '@/state/selection';
@@ -38,6 +40,7 @@ export async function importFiles(files: Iterable<File>): Promise<void> {
       continue;
     }
 
+    if (result.fonts) addFontCss(result.fonts);
     if (doc.isEmpty) {
       doc.load(result.subtree);
       history.clear();
@@ -176,7 +179,8 @@ function addIntoDocument(subtree: Subtree, name: string): void {
 
 export function exportSvg(): void {
   if (doc.isEmpty) return;
-  const text = animatedSvg({ pretty: true });
+  finishEditing();
+  const text = animatedSvg({ pretty: true, fonts: true });
   const base = (fileName.value ?? 'animation.svg').replace(/\.(svg|svganim)$/i, '');
   download(new Blob([text], { type: 'image/svg+xml' }), `${base}.svg`);
   dirty.value = false;

@@ -54,6 +54,18 @@ export function elementToRoot(id: NodeId): Matrix | null {
   return m && root ? multiply(invert(root), m) : null;
 }
 
+/** The element's geometry box in its own user space (before its transform). */
+export function localBox(id: NodeId): Rect | null {
+  const el = graphics(id);
+  if (!el) return null;
+  try {
+    const b = el.getBBox();
+    return { x: b.x, y: b.y, width: b.width, height: b.height };
+  } catch {
+    return null;
+  }
+}
+
 /** The element's bounding box corners on the canvas (a rotated element gives a rotated quad). */
 export function canvasQuad(id: NodeId): Point[] | null {
   const el = graphics(id);
@@ -121,8 +133,9 @@ export function nodeAtEvent(e: Event): NodeId | null {
 export function viewport(): Viewport {
   const r = canvasEl?.getBoundingClientRect();
   const visible = panelsVisible.value;
-  const panelW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--panel-w')) || 260;
-  const side = panelW + 36;
+  const css = getComputedStyle(document.documentElement);
+  const panelW = parseFloat(css.getPropertyValue('--panel-w')) || 260;
+  const inspectorW = parseFloat(css.getPropertyValue('--inspector-w')) || panelW;
   const gap = 24;
   return {
     width: r?.width ?? window.innerWidth,
@@ -130,8 +143,8 @@ export function viewport(): Viewport {
     insets: {
       top: visible ? 84 : gap,
       bottom: visible ? 88 : gap,
-      left: visible && layersOpen.value ? side : gap,
-      right: visible && inspectorOpen.value ? side : gap,
+      left: visible && layersOpen.value ? panelW + 36 : gap,
+      right: visible && inspectorOpen.value ? inspectorW + 36 : gap,
     },
   };
 }

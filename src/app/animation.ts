@@ -7,6 +7,7 @@ import type { AnimationSpec, ElementNode, NodeId } from '@/core/model';
 import { serializeDocument } from '@/io/serialize';
 import { parentSpaceBox } from '@/canvas/stage';
 import { doc, history } from '@/state/editor';
+import { fontStyleMarkup } from '@/text/session';
 
 /** SMIL for one element, measured on the live canvas. */
 export function renderAnimations(node: ElementNode, animations: readonly AnimationSpec[], uid: () => string) {
@@ -15,8 +16,9 @@ export function renderAnimations(node: ElementNode, animations: readonly Animati
 }
 
 /** The animated file, exactly as exported. */
-export function animatedSvg(options: { metadata?: boolean; pretty?: boolean } = {}): string {
-  return serializeDocument(doc, { ...options, renderAnimations });
+export function animatedSvg(options: { metadata?: boolean; pretty?: boolean; fonts?: boolean } = {}): string {
+  const { fonts = false, ...rest } = options;
+  return serializeDocument(doc, { ...rest, renderAnimations, extraDefs: fonts ? [fontStyleMarkup()] : [] });
 }
 
 // ---------- Playback ----------

@@ -17,6 +17,8 @@ export interface ImportResult {
   warnings: string[];
   /** Content copied from the editor (children in root user space). */
   clipboard: boolean;
+  /** Embedded font CSS written by the editor ('' if none). */
+  fonts: string;
 }
 
 let destSeq = 0;
@@ -37,6 +39,10 @@ export function importText(text: string, fileName = ''): ImportResult {
 
   const dom = parseSvgDocument(svgText);
   const root = dom.documentElement;
+  // Our embedded fonts sit in generated defs (dropped by the parser): read them first.
+  const fonts = Array.from(root.querySelectorAll('style[data-sa-fonts]'))
+    .map((el) => el.textContent ?? '')
+    .join('\n');
 
   // Find the editor's own metadata among the <metadata> elements.
   let v2: V2Metadata | null = null;
@@ -93,7 +99,7 @@ export function importText(text: string, fileName = ''): ImportResult {
   });
 
   stripGeneratedIds(subtree, format);
-  return { subtree, format, warnings, clipboard: v2?.clipboard === true };
+  return { subtree, format, warnings, clipboard: v2?.clipboard === true, fonts };
 }
 
 /**

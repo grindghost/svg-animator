@@ -70,6 +70,18 @@ export function resizeTransform(box: Rect, handle: Handle, delta: Point, opts: R
   return scaleAround(sx, sy, pivot);
 }
 
+/**
+ * Rotation in degrees for dragging from `start` to `current` around `pivot`,
+ * between -180 and 180. With `snap`, rounded to multiples of 15°.
+ */
+export function rotationAngle(pivot: Point, start: Point, current: Point, snap = false): number {
+  const a0 = Math.atan2(start.y - pivot.y, start.x - pivot.x);
+  const a1 = Math.atan2(current.y - pivot.y, current.x - pivot.x);
+  let deg = ((a1 - a0) * 180) / Math.PI;
+  deg = ((((deg + 180) % 360) + 360) % 360) - 180;
+  return snap ? Math.round(deg / 15) * 15 : deg;
+}
+
 // ---------- Snapping ----------
 
 export interface SnapTargets {

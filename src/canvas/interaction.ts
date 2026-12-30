@@ -4,22 +4,27 @@
  * so it undoes in one step and Escape cancels it.
  */
 import { effect, signal } from '@preact/signals';
-import { formatTransform, parseTransform, rectContains, rectsIntersect, translate, unionRects, type Matrix, type Point, type Rect } from '@/core/geometry';
+import { formatTransform, parseTransform, rectContains, rectsIntersect, rotate, translate, unionRects, apply, applyVector, invert, multiplyAll, IDENTITY, type Matrix, type Point, type Rect } from '@/core/geometry';
 import { SetAttrsCommand } from '@/core/commands';
 import type { NodeId } from '@/core/model';
 import { activeTool, doc, history } from '@/state/editor';
 import { clearSelection, isSelectable, scope, scopeChildren, scopeLevel, select, selection, selectionSet, toggleSelected } from '@/state/selection';
 import { artboardBox, panBy, view, zoomAt } from '@/state/view';
-import { canvasBox, nodeAtEvent, parentToCanvas } from './stage';
+import { canvasBox, elementToCanvas, localBox, nodeAtEvent, parentToCanvas } from './stage';
+import { artboardEditing, resizedArtboard, setArtboard } from './artboard';
 import { editText, finishPen, penActive, penBackspace, penDown, penHover, placeText, shapeDraw } from './draw';
-import { applyScreenTransform, resizeTransform, snapBox, snapLines, type Handle } from './transform-ops';
+
+import { applyScreenTransform, resizeTransform, rotationAngle, snapBox, snapLines, type Handle } from './transform-ops';
 
 // ---------- State the overlay draws ----------
 
 export const hoverId = signal<NodeId | null>(null);
 export const marquee = signal<Rect | null>(null);
 export const guides = signal<{ x: number | null; y: number | null }>({ x: null, y: null });
-export type GestureKind = 'idle' | 'pan' | 'move' | 'resize' | 'marquee' | 'draw';
+export type GestureKind = 'idle' | 'pan' | 'move' | 'resize' | 'rotate' | 'marquee' | 'draw';
+
+/** The rotation being dragged, for the overlay's angle label (canvas px). */
+export const rotation = signal<{ pivot: Point; angle: number } | null>(null);
 export const gesture = signal<GestureKind>('idle');
 export const spaceHeld = signal(false);
 
@@ -55,6 +60,31 @@ function transformTargets(targets: TransformTarget[], screen: Matrix | ((t: Tran
   history.execute(new SetAttrsCommand(doc, patches, label));
 }
 
+/**
+ * The box handles sit on: a box in some space and the matrix from that space
+ * to the canvas. One element gets its own axes (a rotated element gets a
+ * rotated frame); several get their screen-aligned union.
+ */
+export interface SelectionFrame {
+  box: Rect;
+  toCanvas: Matrix;
+}
+
+export function selectionFrame(ids: readonly NodeId[] = selection.value): SelectionFrame | null {
+  if (ids.length === 1) {
+    const box = localBox(ids[0]!);
+    const toCanvas = elementToCanvas(ids[0]!);
+    if (box && toCanvas && Math.abs(toCanvas.a * toCanvas.d - toCanvas.b * toCanvas.c) > 1e-12) return { box, toCanvas };
+  }
+  const box = selectionBox(ids);
+  return box ? { box, toCanvas: IDENTITY } : null;
+}
+
+/** A point of the frame, in fractions of its box, on the canvas. */
+export function framePoint(f: SelectionFrame, fx: number, fy: number): Point {
+  return apply(f.toCanvas, { x: f.box.x + f.box.width * fx, y: f.box.y + f.box.height * fy });
+}
+
 export function selectionBox(ids: readonly NodeId[] = selection.value): Rect | null {
   return unionRects(ids.flatMap((id) => canvasBox(id) ?? []));
 }
@@ -64,6 +94,12 @@ export function moveSelection(dx: number, dy: number, label = 'Move'): void {
   const targets = captureTargets(selection.value);
   if (!targets.length) return;
   history.transact(label, () => transformTargets(targets, translate(dx, dy), label));
+}
+
+/** Apply one canvas-space transform to the selection (Inspector edits of several elements). */
+export function transformSelection(screen: Matrix, label: string): void {
+  const targets = captureTargets(selection.value);
+  if (targets.length) history.transact(label, () => transformTargets(targets, screen, label));
 }
 
 /** Move each element by its own canvas-pixel offset (align, distribute). */
@@ -186,17 +222,67 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
 
   const startResize = (e: PointerEvent, handle: Handle) => {
     let targets: TransformTarget[] = [];
-    let startBox: Rect | null = null;
+    let frame: SelectionFrame | null = null;
+    let toFrame: Matrix = IDENTITY;
     drag(e, 'resize', {
       begin: () => {
         targets = captureTargets(selection.value);
-        startBox = selectionBox();
+        frame = selectionFrame();
+        if (frame) toFrame = invert(frame.toCanvas);
         history.begin('Resize');
       },
       move: (d, ev) => {
-        if (!startBox) return;
-        const m = resizeTransform(startBox, handle, d, { keepAspect: ev.shiftKey, fromCenter: ev.altKey });
-        transformTargets(targets, m, 'Resize');
+        if (!frame) return;
+        // Scale along the frame's own axes: the drag measured in frame units.
+        const local = applyVector(toFrame, d);
+        const s = resizeTransform(frame.box, handle, local, { keepAspect: ev.shiftKey, fromCenter: ev.altKey });
+        transformTargets(targets, multiplyAll(frame.toCanvas, s, toFrame), 'Resize');
+      },
+      end: (moved) => {
+        if (moved && history.inTransaction) history.commit();
+      },
+      abort: () => {
+        if (history.inTransaction) history.rollback();
+      },
+    }, 0);
+  };
+
+  const startRotate = (e: PointerEvent) => {
+    let targets: TransformTarget[] = [];
+    let pivot: Point = { x: 0, y: 0 };
+    const start = local(e);
+    drag(e, 'rotate', {
+      begin: () => {
+        const frame = selectionFrame();
+        if (!frame) return;
+        targets = captureTargets(selection.value);
+        pivot = framePoint(frame, 0.5, 0.5);
+        history.begin('Rotate');
+      },
+      move: (d, ev) => {
+        if (!history.inTransaction) return;
+        const angle = rotationAngle(pivot, start, { x: start.x + d.x, y: start.y + d.y }, ev.shiftKey);
+        rotation.value = { pivot, angle };
+        transformTargets(targets, rotate(angle, pivot.x, pivot.y), 'Rotate');
+      },
+      end: (moved) => {
+        rotation.value = null;
+        if (moved && history.inTransaction) history.commit();
+      },
+      abort: () => {
+        rotation.value = null;
+        if (history.inTransaction) history.rollback();
+      },
+    }, 0);
+  };
+
+  const startArtboardResize = (e: PointerEvent, handle: Handle) => {
+    const start = artboardBox();
+    drag(e, 'resize', {
+      begin: () => history.begin('Resize artboard'),
+      move: (d, ev) => {
+        const z = view.value.zoom;
+        setArtboard(resizedArtboard(start, handle, { x: d.x / z, y: d.y / z }, ev.shiftKey, ev.altKey));
       },
       end: (moved) => {
         if (moved && history.inTransaction) history.commit();
@@ -300,8 +386,16 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
     }
     if (tool !== 'select') return;
 
+    // Artboard resize mode: its handles resize it, any other click ends the mode.
+    if (artboardEditing.value) {
+      const abHandle = (e.target as Element | null)?.closest?.('[data-artboard-handle]')?.getAttribute('data-artboard-handle') as Handle | null;
+      if (abHandle) return startArtboardResize(e, abHandle);
+      artboardEditing.value = false;
+    }
+
     const handle = (e.target as Element | null)?.closest?.('[data-handle]')?.getAttribute('data-handle') as Handle | null;
     if (handle) return startResize(e, handle);
+    if ((e.target as Element | null)?.closest?.('[data-rotate]')) return startRotate(e);
 
     const target = targetOf(e);
     const p = local(e);
@@ -384,6 +478,12 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
     if (e.key === 'Escape' && cancel) {
       e.stopImmediatePropagation();
       cancel();
+      return;
+    }
+    if (artboardEditing.value && (e.key === 'Escape' || e.key === 'Enter') && !isTyping(e.target)) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      artboardEditing.value = false;
       return;
     }
     // The pen owns Enter, Escape and Backspace while a path is being drawn.

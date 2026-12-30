@@ -3,6 +3,7 @@
  * Click, ⌘/Ctrl-click and Shift-click to select, double-click to rename,
  * drag to reorder or move into a group, right-click for the context menu.
  */
+import { Icon, tagIcon } from './Icon';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { isHidden, renameElement } from '@/core/arrange';
 import type { ElementNode, NodeId } from '@/core/model';
@@ -34,7 +35,9 @@ const isOpen = (id: NodeId, toggled: ReadonlySet<NodeId>) => DEFINITION_TAGS.has
 function buildRows(toggled: ReadonlySet<NodeId>): Row[] {
   const rows: Row[] = [];
   const visit = (id: NodeId, depth: number) => {
-    const kids = elementKids(doc.element(id));
+    // A text's tspans are part of the text, not layers of their own.
+    const el = doc.element(id);
+    const kids = el.tag === 'text' ? [] : elementKids(el);
     const open = isOpen(id, toggled);
     rows.push({ id, depth, hasKids: kids.length > 0, open });
     if (open) for (let i = kids.length - 1; i >= 0; i--) visit(kids[i]!, depth + 1);
@@ -270,6 +273,9 @@ export function LayersPanel() {
                 ) : (
                   <span class="layer-twisty" />
                 )}
+                <span class="layer-icon" aria-hidden="true">
+                  <Icon name={tagIcon(node.tag)} size={14} />
+                </span>
                 <span class="layer-tag">{node.tag}</span>
                 {renaming === row.id ? (
                   <RenameInput id={row.id} done={() => setRenaming(null)} />

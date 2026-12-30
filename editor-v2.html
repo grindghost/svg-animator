@@ -6,6 +6,13 @@
     <meta name="robots" content="noindex" />
     <title>SVG Animator — Editor (v2 preview)</title>
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <script>
+      // Apply the saved theme before the first paint (same key as v1).
+      try {
+        var t = localStorage.getItem('svg-animator-theme');
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="app"></div>

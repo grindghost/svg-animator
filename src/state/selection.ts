@@ -27,6 +27,8 @@ export function isSelectable(id: NodeId): boolean {
   for (let cur = node.parent; cur; cur = doc.get(cur).parent) {
     const tag = doc.element(cur).tag;
     if (NON_VISUAL.has(tag)) return false;
+    // A tspan is part of its text: the text is what gets selected.
+    if (tag === 'text') return false;
   }
   return true;
 }

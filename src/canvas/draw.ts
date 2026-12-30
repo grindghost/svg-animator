@@ -4,6 +4,7 @@
  * with sizes and stroke widths that look the same at any zoom.
  */
 import { signal } from '@preact/signals';
+import { newRich, startEditing } from '@/text/session';
 import { InsertCommand, SetAttrsCommand } from '@/core/commands';
 import { apply, invert, type Matrix, type Point } from '@/core/geometry';
 import type { ElementNode, NodeId, Subtree, TextNode } from '@/core/model';
@@ -301,32 +302,27 @@ export function finishPen(closed = false, toSelect = true): void {
 
 // ---------- Text ----------
 
-/** The text being typed on the canvas. */
-export const textEditing = signal<{ id: NodeId; textNode: NodeId; isNew: boolean } | null>(null);
+export { textEditing } from '@/text/session';
 
-/** Text tool click: a new empty text at the point, ready to type. */
+/** Text tool click: a new empty text box at the point, ready to type. */
 export function placeText(p: Point): void {
   const space = drawSpace();
   if (!space) return;
   const at = apply(space.toUser, p);
-  const style = defaultStyle('text', space.unit);
+  const rich = newRich(at.x, at.y, space.unit);
   // The click marks the middle of the first line, like a text cursor.
-  const baseline = at.y + Number(style['font-size']) * 0.35;
+  rich.y -= rich.base.fontSize * 0.62;
   history.begin('Add text');
-  const el = insertElement('text', { x: fmt(at.x), y: fmt(baseline), ...style }, space.container, 'Add text', '');
+  const el = insertElement('text', { 'xml:space': 'preserve' }, space.container, 'Add text');
   select([el.id]);
-  textEditing.value = { id: el.id, textNode: el.children[0]!, isNew: true };
+  startEditing(el.id, true, rich);
+  history.commit(); // startEditing opened its own step; it stays open until typing ends
   activeTool.value = 'select';
 }
 
-/** Start editing an existing text element, if it has a single run of text. */
+/** Start editing an existing text element. */
 export function editText(id: NodeId): boolean {
-  const el = doc.element(id);
-  if (el.tag !== 'text') return false;
-  const texts = el.children.filter((c) => doc.get(c).kind === 'text');
-  const elements = el.children.filter((c) => doc.get(c).kind === 'element');
-  if (texts.length !== 1 || elements.length) return false;
-  history.begin('Edit text');
-  textEditing.value = { id, textNode: texts[0]!, isNew: false };
+  if (doc.element(id).tag !== 'text') return false;
+  startEditing(id, false);
   return true;
 }

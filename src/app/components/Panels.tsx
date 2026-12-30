@@ -4,9 +4,19 @@ import { doc, docVersion, togglePanel } from '@/state/editor';
 import { selection } from '@/state/selection';
 import { AlignButtons, OrderButtons } from './ArrangeButtons';
 import { AnimationSection } from './AnimationEditor';
-import { AppearanceSection } from './Appearance';
+import { EffectsSection, FillSection, StrokeSection } from './Appearance';
 import { scope, select } from '@/state/selection';
 import { animationDef } from '@/anim/catalog';
+import type { Rect } from '@/core/geometry';
+import { artboardBox } from '@/state/view';
+import { fitArtboardToContent, setArtboard } from '@/canvas/artboard';
+import { notify } from '@/state/editor';
+import { Icon, tagIcon } from './Icon';
+import { NumberInput, Section } from './Fields';
+import { TransformSection } from './TransformSection';
+import { parseRich, plainText } from '@/text/rich';
+import { ListSection, ParagraphSection, TextSection } from './TextSections';
+import { startArtboardResize } from './ContextMenu';
 
 export function Panel({ side, title, children }: { side: 'left' | 'right'; title: string; children: ComponentChildren }) {
   const which = side === 'left' ? 'layers' : 'inspector';
@@ -31,10 +41,60 @@ export function Panel({ side, title, children }: { side: 'left' | 'right'; title
 export function label(node: ElementNode): string {
   if (node.attrs.id) return node.attrs.id;
   if (node.tag === 'text') {
-    const text = [...doc.walk(node.id)].map((n) => (n.kind === 'text' ? n.text : '')).join('').trim();
+    const rich = parseRich(node.attrs['data-sa-text']);
+    const text = (rich ? plainText(rich).replace(/\n+/g, ' ') : [...doc.walk(node.id)].map((n) => (n.kind === 'text' ? n.text : '')).join('')).trim();
     if (text) return `“${text.slice(0, 24)}”`;
   }
   return node.tag;
+}
+
+function SelectionHeader({ nodes }: { nodes: ElementNode[] }) {
+  const one = nodes.length === 1 ? nodes[0]! : null;
+  const title = one ? label(one) : `${nodes.length} elements`;
+  const sub = one ? (title === one.tag ? 'element' : one.tag) : [...new Set(nodes.map((n) => n.tag))].join(', ');
+  return (
+    <div class="insp-head">
+      <span class="insp-head-icon" aria-hidden="true">
+        <Icon name={one ? tagIcon(one.tag) : 'layers'} size={16} />
+      </span>
+      <span class="insp-head-text">
+        <span class="insp-head-title">{title}</span>
+        <span class="insp-head-sub">{sub}</span>
+      </span>
+    </div>
+  );
+}
+
+function ArtboardSection() {
+  const box = artboardBox();
+  const set = (patch: Partial<Rect>) => setArtboard({ ...box, ...patch });
+  return (
+    <Section title="Artboard">
+      <div class="fld-pair">
+        <label class="fld">
+          <span class="fld-label">Width</span>
+          <NumberInput value={box.width} min={1} step={1} label="Artboard width" onCommit={(v) => set({ width: v })} />
+        </label>
+        <label class="fld">
+          <span class="fld-label">Height</span>
+          <NumberInput value={box.height} min={1} step={1} label="Artboard height" onCommit={(v) => set({ height: v })} />
+        </label>
+      </div>
+      <div class="btn-pair">
+        <button class="btn small btn-outline" onClick={startArtboardResize}>
+          Resize on canvas
+        </button>
+        <button
+          class="btn small btn-outline"
+          onClick={() => {
+            if (!fitArtboardToContent()) notify('Nothing to fit: the drawing is empty.', 'info');
+          }}
+        >
+          Fit to content
+        </button>
+      </div>
+    </Section>
+  );
 }
 
 export function Inspector() {
@@ -43,49 +103,74 @@ export function Inspector() {
   if (!root) {
     return (
       <Panel side="right" title="Inspector">
-        <p class="muted">Select an element to style and animate it.</p>
+        <div class="insp-empty">
+          <p>Open an SVG or start from a blank canvas.</p>
+          <p class="fld-help">Then select an element to style and animate it.</p>
+        </div>
       </Panel>
     );
   }
 
-  const elements = [...doc.walk()].filter((n) => n.kind === 'element').length;
+  const elements = [...doc.walk()].filter((n) => n.kind === 'element').length - 1;
   const animated = doc.animatedNodes().map((id) => ({ node: doc.element(id), anims: doc.animationsOf(id) }));
   const total = animated.reduce((n, a) => n + a.anims.length, 0);
-
   const selected = selection.value.filter((id) => doc.has(id)).map((id) => doc.element(id));
+  const ids = selected.map((n) => n.id);
 
-  return (
-    <Panel side="right" title={selected.length ? 'Selection' : 'Document'}>
-      {selected.length > 0 && (
-        <section class="section section-first">
-          <h3 class="section-title">
-            {selected.length === 1 ? `${selected[0]!.tag}${selected[0]!.attrs.id ? ` · ${selected[0]!.attrs.id}` : ''}` : `${selected.length} elements`}
-          </h3>
-          {selected.length === 1 && selected[0]!.attrs.transform && (
-            <p class="muted small mono">{selected[0]!.attrs.transform}</p>
-          )}
-          <div class="arrange">
+  if (selected.length) {
+    const isTextBox = selected.length === 1 && selected[0]!.tag === 'text';
+    return (
+      <Panel side="right" title="Selection">
+        <SelectionHeader nodes={selected} />
+        <TransformSection ids={ids} />
+        <Section title="Arrange" class="insp-arrange">
+          <div class="arrange-row">
+            <span class="fld-label">Align</span>
             <AlignButtons count={selected.length} />
+          </div>
+          <div class="arrange-row">
+            <span class="fld-label">Order</span>
             <OrderButtons count={selected.length} />
           </div>
-        </section>
-      )}
-      {selected.length > 0 && <AppearanceSection ids={selected.map((n) => n.id)} />}
-      {selected.length > 0 && <AnimationSection ids={selected.map((n) => n.id)} />}
-      {!selected.length && (
-      <>
-      <dl class="props">
-        <dt>View box</dt>
-        <dd>{root.attrs.viewBox ?? '—'}</dd>
-        <dt>Elements</dt>
-        <dd>{elements}</dd>
-        <dt>Animations</dt>
-        <dd>{total}</dd>
-      </dl>
+        </Section>
+        {isTextBox ? (
+          <>
+            <TextSection id={ids[0]!} />
+            <ParagraphSection id={ids[0]!} />
+            <ListSection id={ids[0]!} />
+          </>
+        ) : (
+          <FillSection ids={ids} />
+        )}
+        <StrokeSection ids={ids} />
+        <EffectsSection ids={ids} />
+        <AnimationSection ids={ids} />
+      </Panel>
+    );
+  }
 
-      {animated.length > 0 && (
-        <section class="section">
-          <h3 class="section-title">Animated elements</h3>
+  return (
+    <Panel side="right" title="Document">
+      <ArtboardSection />
+      <Section title="Overview">
+        <div class="stats">
+          <div class="stat">
+            <span class="stat-value">{elements}</span>
+            <span class="stat-label">{elements === 1 ? 'element' : 'elements'}</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value">{total}</span>
+            <span class="stat-label">{total === 1 ? 'animation' : 'animations'}</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value">{doc.destinations.length}</span>
+            <span class="stat-label">{doc.destinations.length === 1 ? 'destination' : 'destinations'}</span>
+          </div>
+        </div>
+      </Section>
+
+      <Section title="Animated elements" hint={animated.length ? String(animated.length) : undefined}>
+        {animated.length ? (
           <ul class="list">
             {animated.map(({ node, anims }) => (
               <li key={node.id}>
@@ -97,29 +182,32 @@ export function Inspector() {
                     select([node.id]);
                   }}
                 >
-                  <span class="list-main">{label(node)}</span>
-                  <span class="muted">{anims.map((a) => `${animationDef(a.type)?.label ?? a.type} ${a.duration}s`).join(', ')}</span>
+                  <span class="list-icon" aria-hidden="true">
+                    <Icon name={tagIcon(node.tag)} size={14} />
+                  </span>
+                  <span class="list-text">
+                    <span class="list-main">{label(node)}</span>
+                    <span class="list-sub">{anims.map((a) => animationDef(a.type)?.label ?? a.type).join(' · ')}</span>
+                  </span>
                 </button>
               </li>
             ))}
           </ul>
-        </section>
-      )}
+        ) : (
+          <p class="fld-help">Nothing is animated yet. Select an element, then add an animation.</p>
+        )}
+      </Section>
 
       {doc.destinations.length > 0 && (
-        <section class="section">
-          <h3 class="section-title">Named destinations</h3>
+        <Section title="Named destinations" hint={String(doc.destinations.length)}>
           <ul class="list">
             {doc.destinations.map((d) => (
-              <li key={d.id}>
+              <li key={d.id} class="list-plain">
                 <span class="list-main">{d.name}</span>
               </li>
             ))}
           </ul>
-        </section>
-      )}
-      {!animated.length && <p class="muted small">Select an element, then add an animation from the Inspector.</p>}
-      </>
+        </Section>
       )}
     </Panel>
   );

@@ -18,6 +18,8 @@ export interface SerializeOptions {
    * inside it, and defs (filters) collected into one generated <defs>.
    * `uid` gives ids that don't clash with the document.
    */
+  /** Markup added to the generated <defs> (embedded fonts). */
+  extraDefs?: string[];
   renderAnimations?: (
     node: ElementNode,
     animations: readonly AnimationSpec[],
@@ -31,7 +33,7 @@ const escapeText = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 export function serializeDocument(doc: SvgDocument, options: SerializeOptions = {}): string {
   const root = doc.root;
   if (!root) throw new Error('Nothing to export');
-  const { metadata = true, pretty = false, renderAnimations, clipboard = false } = options;
+  const { metadata = true, pretty = false, renderAnimations, clipboard = false, extraDefs = [] } = options;
 
   // Elements that need an id in the file: animated ones and destinations.
   const needsId = new Set<NodeId>([...doc.animatedNodes(), ...doc.destinations.map((d) => d.nodeId)]);
@@ -50,7 +52,7 @@ export function serializeDocument(doc: SvgDocument, options: SerializeOptions = 
     taken.add(id);
     return id;
   };
-  const generatedDefs: string[] = [];
+  const generatedDefs: string[] = [...extraDefs.filter(Boolean)];
 
   const nl = pretty ? '\n' : '';
   const indent = (depth: number) => (pretty ? '  '.repeat(depth) : '');

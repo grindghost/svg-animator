@@ -1,6 +1,7 @@
 import { dirty, doc, docVersion, fileName, history, historyState, inspectorOpen, layersOpen, togglePanel } from '@/state/editor';
 import { closeDocument, exportSvg, pickFiles } from '../actions';
 import { Icon } from './Icon';
+import { isDark, toggleTheme } from '@/state/theme';
 import { hasAnimations, playing, togglePlay } from '../animation';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -45,6 +46,14 @@ export function TopBar() {
           onClick={() => togglePanel('inspector')}
         >
           <Icon name="sliders" />
+        </button>
+        <button
+          class="icon-btn"
+          title={isDark() ? 'Switch to light mode' : 'Switch to dark mode'}
+          aria-label={isDark() ? 'Switch to light mode' : 'Switch to dark mode'}
+          onClick={toggleTheme}
+        >
+          <Icon name={isDark() ? 'sun' : 'moon'} />
         </button>
         <span class="divider" />
         <button

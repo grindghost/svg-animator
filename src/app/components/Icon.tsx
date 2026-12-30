@@ -1,6 +1,9 @@
 import type { ToolId } from '@/state/editor';
 
-export type IconName = ToolId | 'undo' | 'redo' | 'layers' | 'sliders' | 'upload' | 'download' | 'play' | 'stop';
+export type IconName =
+  | ToolId
+  | 'undo' | 'redo' | 'layers' | 'sliders' | 'upload' | 'download' | 'play' | 'stop' | 'sun' | 'moon'
+  | 'svg' | 'group' | 'circle' | 'polygon' | 'polyline' | 'use' | 'defs' | 'clip' | 'gradient' | 'element';
 
 /** 24×24 stroke icons. Paths only, so they inherit `currentColor`. */
 const PATHS: Record<IconName, string> = {
@@ -20,7 +23,30 @@ const PATHS: Record<IconName, string> = {
   download: 'M12 4v12M7 11l5 5 5-5M4 20h16',
   play: 'M7 4.5v15l12-7.5z',
   stop: 'M6 6h12v12H6z',
+  sun: 'M12 16a4 4 0 100-8 4 4 0 000 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  moon: 'M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z',
+  // Layer-row icons, one per kind of element.
+  svg: 'M4 4h16v16H4zM4 9h16',
+  group: 'M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z',
+  circle: 'M12 20a8 8 0 100-16 8 8 0 000 16z',
+  polygon: 'M12 3l9 7-3.5 10h-11L3 10z',
+  polyline: 'M3 17l6-6 4 4 8-8',
+  use: 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
+  defs: 'M8 4H6a2 2 0 00-2 2v4l-2 2 2 2v4a2 2 0 002 2h2M16 4h2a2 2 0 012 2v4l2 2-2 2v4a2 2 0 01-2 2h-2',
+  clip: 'M6 9a3 3 0 100-6 3 3 0 000 6zM6 21a3 3 0 100-6 3 3 0 000 6zM20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12',
+  gradient: 'M4 4h16v16H4zM4 20L20 4M4 14l10-10M10 20l10-10',
+  element: 'M12 3l9 9-9 9-9-9z',
 };
+
+const TAG_ICONS: Record<string, IconName> = {
+  svg: 'svg', g: 'group', a: 'group', switch: 'group', symbol: 'group', marker: 'group',
+  rect: 'rect', circle: 'circle', ellipse: 'ellipse', line: 'line', polyline: 'polyline', polygon: 'polygon',
+  path: 'pen', text: 'text', tspan: 'text', textPath: 'text', image: 'image', use: 'use',
+  defs: 'defs', clipPath: 'clip', mask: 'clip', linearGradient: 'gradient', radialGradient: 'gradient', pattern: 'gradient',
+};
+
+/** The icon for an element tag in the layers panel. */
+export const tagIcon = (tag: string): IconName => TAG_ICONS[tag] ?? 'element';
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
   return (

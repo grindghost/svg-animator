@@ -1,77 +1,147 @@
 /**
- * Typing on the canvas. An invisible input sits over the <text> element and
- * writes into the model as you type, so the real text renders underneath
- * (with its own font and color). Enter, Escape or clicking away finishes.
+ * Typing on the canvas: a rich text editor laid over the <text> element,
+ * with the same layout the drawing will get (see text/html.ts). The drawn
+ * text is hidden meanwhile and rewritten when typing ends: Escape, a click
+ * outside, or switching elements.
  */
-import { useLayoutEffect, useRef } from 'preact/hooks';
-import { RemoveCommand, SetTextCommand } from '@/core/commands';
-import { apply } from '@/core/geometry';
-import { textEditing } from '@/canvas/draw';
-import { canvasBox, elementToCanvas } from '@/canvas/stage';
-import { doc, history } from '@/state/editor';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { elementToCanvas } from '@/canvas/stage';
+import { selection } from '@/state/selection';
+import { doc } from '@/state/editor';
 import { view } from '@/state/view';
+import {
+  applyParagraph,
+  applyRunStyle,
+  attachEditor,
+  editingSession,
+  editorInput,
+  editorStyle,
+  editorTick,
+  finishEditing,
+  textEditing,
+  textState,
+  trackSelection,
+} from '@/text/session';
+import { paraLength } from '@/text/html';
 
-function finish(): void {
-  const editing = textEditing.value;
-  if (!editing) return;
-  textEditing.value = null;
-  if (!history.inTransaction) return;
-  const node = doc.has(editing.textNode) ? doc.get(editing.textNode) : null;
-  const empty = !node || node.kind !== 'text' || !node.text.trim();
-  if (empty && editing.isNew) return history.rollback();
-  if (empty && doc.has(editing.id)) history.execute(new RemoveCommand(doc, [editing.id], 'Delete text'));
-  history.commit();
-}
+/** Places that keep typing going when clicked (the inspector edits the selection). */
+const KEEP = '.panel-right, .font-picker, .toasts, .rt-keep';
+
+let separatorSet = false;
 
 export function TextEditor() {
   const editing = textEditing.value;
   view.value; // follow zoom and pan
-  const ref = useRef<HTMLInputElement>(null);
+  editorTick.value; // follow box changes (size, position)
+  const ref = useRef<HTMLDivElement>(null);
 
-  // Focus before the next key press arrives; an existing text gets the caret at its end.
   useLayoutEffect(() => {
-    const input = ref.current;
-    if (!editing || !input) return;
-    input.focus();
-    const end = input.value.length;
-    input.setSelectionRange(end, end);
+    const el = ref.current;
+    if (!editing || !el) return;
+    if (!separatorSet) {
+      document.execCommand('defaultParagraphSeparator', false, 'div');
+      separatorSet = true;
+    }
+    attachEditor(el);
+    el.focus();
+    // Caret at the end of the text.
+    const s = window.getSelection();
+    s?.selectAllChildren(el);
+    s?.collapseToEnd();
+    trackSelection();
+    return () => attachEditor(null);
   }, [editing?.id]);
 
-  if (!editing || !doc.has(editing.id)) return null;
-  const el = doc.element(editing.id);
-  const node = doc.get(editing.textNode);
-  const text = node.kind === 'text' ? node.text : '';
+  // End typing on a click elsewhere, or when the selection moves to another element.
+  useEffect(() => {
+    if (!editing) return;
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      if (t && (ref.current?.contains(t) || t.closest(KEEP))) return;
+      finishEditing();
+    };
+    const onSelection = () => trackSelection();
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('selectionchange', onSelection);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('selectionchange', onSelection);
+    };
+  }, [editing?.id]);
+
+  useEffect(() => {
+    if (editing && !(selection.value.length === 1 && selection.value[0] === editing.id)) finishEditing();
+  }, [selection.value, editing?.id]);
+
+  const session = editingSession();
+  if (!editing || !session || !doc.has(editing.id)) return null;
   const m = elementToCanvas(editing.id);
   if (!m) return null;
+  const r = session.rich;
+  const s = 1 / session.k;
+  // user → canvas, then the box origin, then the editor's own scale.
+  const transform = `matrix(${m.a * s},${m.b * s},${m.c * s},${m.d * s},${m.a * r.x + m.c * r.y + m.e},${m.b * r.x + m.d * r.y + m.f})`;
 
-  const scale = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) || 1;
-  const fontSize = parseFloat(el.attrs['font-size'] ?? '16') || 16;
-  const px = fontSize * scale;
-  // Empty text has no box: place the input from the baseline.
-  const box = text ? canvasBox(editing.id) : null;
-  const origin = apply(m, { x: parseFloat(el.attrs.x ?? '0') || 0, y: (parseFloat(el.attrs.y ?? '0') || 0) - fontSize * 0.8 });
-  const left = box ? box.x : origin.x;
-  const top = box ? box.y : origin.y;
+  const onKeyDown = (e: KeyboardEvent) => {
+    e.stopPropagation();
+    const mod = e.metaKey || e.ctrlKey;
+    const ids = [editing.id];
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      finishEditing();
+      return;
+    }
+    if (mod && !e.altKey && ['b', 'i', 'u'].includes(e.key.toLowerCase())) {
+      e.preventDefault();
+      const style = editorStyle();
+      const key = e.key.toLowerCase();
+      if (key === 'b') void applyRunStyle(ids, { fontWeight: (style?.fontWeight ?? 400) >= 600 ? 400 : 700 }, 'Bold');
+      if (key === 'i') void applyRunStyle(ids, { italic: !style?.italic }, 'Italic');
+      if (key === 'u') void applyRunStyle(ids, { underline: !style?.underline }, 'Underline');
+      return;
+    }
+    if (mod && e.shiftKey && e.key.toLowerCase() === 'x') {
+      e.preventDefault();
+      void applyRunStyle(ids, { strike: !editorStyle()?.strike }, 'Strikethrough');
+      return;
+    }
+    if (e.key !== 'Tab' && e.key !== 'Enter') return;
+    const state = textState(editing.id);
+    const para = state.paragraphs[0];
+    if (e.key === 'Tab' && para?.list) {
+      e.preventDefault();
+      applyParagraph(ids, (p) => (p.list ? { level: Math.min(5, Math.max(1, (p.level ?? 1) + (e.shiftKey ? -1 : 1))) } : {}), 'Change list level');
+      return;
+    }
+    // Enter in an empty list item leaves the list.
+    if (e.key === 'Enter' && !e.shiftKey && para?.list && state.paragraphs.length === 1 && paraLength(para) === 0) {
+      e.preventDefault();
+      applyParagraph(ids, () => ({ list: undefined, level: undefined }), 'End list');
+    }
+  };
+
+  const onPaste = (e: ClipboardEvent) => {
+    e.preventDefault();
+    const text = e.clipboardData?.getData('text/plain') ?? '';
+    document.execCommand('insertText', false, text.replace(/\r\n?/g, '\n'));
+  };
 
   return (
-    <input
+    <div
       ref={ref}
-      class="text-editor"
+      class="rt-box rt-editor"
+      contentEditable
+      role="textbox"
+      aria-multiline="true"
       aria-label="Text"
       spellcheck={false}
-      value={text}
-      size={Math.max(1, text.length + 1)}
-      style={{ left: `${left}px`, top: `${top}px`, height: `${box ? box.height : px}px`, fontSize: `${px}px`, fontFamily: el.attrs['font-family'] ?? 'inherit' }}
-      onInput={(e) => history.execute(new SetTextCommand(doc, editing.textNode, (e.target as HTMLInputElement).value, editing.isNew ? 'Add text' : 'Edit text'))}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === 'Enter' || e.key === 'Escape') {
-          e.preventDefault();
-          finish();
-        }
-      }}
-      onBlur={finish}
+      style={{ transform, '--inv': String(1 / (Math.hypot(m.a, m.b) * s || 1)) }}
+      onKeyDown={onKeyDown}
+      onInput={editorInput}
+      onPaste={onPaste}
       onPointerDown={(e) => e.stopPropagation()}
+      onDblClick={(e) => e.stopPropagation()}
+      onContextMenu={(e) => e.stopPropagation()}
     />
   );
 }
