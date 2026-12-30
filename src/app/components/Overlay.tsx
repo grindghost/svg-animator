@@ -9,17 +9,25 @@ import { artboardCanvasRect } from '@/canvas/interaction';
 import { artboardBox } from '@/state/view';
 import { HANDLE_POS, HANDLES, type Handle } from '@/canvas/transform-ops';
 import type { Point } from '@/core/geometry';
+import { cursor, gestureCursor, type CursorKind } from '../cursors';
 
 const poly = (pts: Point[]) => pts.map((p) => `${p.x},${p.y}`).join(' ');
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
-/** Resize cursors by direction, every 45° starting east. */
-const CURSORS = ['ew', 'nwse', 'ns', 'nesw', 'ew', 'nwse', 'ns', 'nesw'];
+/** Direction each handle points, from the frame's own x axis (clockwise). */
+const HANDLE_DIR: Record<Handle, number> = { e: 0, se: 45, s: 90, sw: 135, w: 180, nw: 225, n: 270, ne: 315 };
+const CORNER_HANDLES: Handle[] = ['nw', 'ne', 'se', 'sw'];
+const isCorner = (h: Handle) => h.length === 2;
 
-/** The resize cursor for a handle, turned with the frame. */
-function cursorFor(center: Point, at: Point): string {
-  const deg = (Math.atan2(at.y - center.y, at.x - center.x) * 180) / Math.PI;
-  return `${CURSORS[((Math.round(deg / 45) % 8) + 8) % 8]}-resize`;
+/** Cursor for a handle on a frame turned by `angle`; also kept on the canvas while dragging it. */
+function handleCursor(h: Handle, angle: number, kind: CursorKind = isCorner(h) ? 'corner' : 'side') {
+  const dir = angle + HANDLE_DIR[h];
+  return {
+    style: { cursor: cursor(kind, dir) },
+    onPointerDown: () => {
+      gestureCursor.value = { kind, angle: dir };
+    },
+  };
 }
 
 /**
@@ -27,6 +35,19 @@ function cursorFor(center: Point, at: Point): string {
  * selection outlines, transform handles, marquee and snap guides.
  * It never lives inside the document.
  */
+/** A pill centered on the group's origin, its text centered inside. */
+function SizeLabel({ text }: { text: string }) {
+  const width = Math.max(36, text.length * 6.6 + 14);
+  return (
+    <>
+      <rect x={-width / 2} y={-9} width={width} height={18} rx={4} />
+      <text text-anchor="middle">
+        {text}
+      </text>
+    </>
+  );
+}
+
 export function Overlay({ width, height }: { width: number; height: number }) {
   // Subscribe to everything that moves what we draw.
   docVersion.value;
@@ -51,8 +72,9 @@ export function Overlay({ width, height }: { width: number; height: number }) {
           return (
             <rect
               key={h}
-              class={`ov-handle h-${h}`}
+              class="ov-handle"
               data-artboard-handle={h}
+              {...handleCursor(h, 0)}
               x={ab.x + ab.width * fx - 5}
               y={ab.y + ab.height * fy - 5}
               width={10}
@@ -61,8 +83,7 @@ export function Overlay({ width, height }: { width: number; height: number }) {
           );
         })}
         <g class="ov-size" transform={`translate(${ab.x + ab.width / 2} ${ab.y + ab.height + 20})`}>
-          <rect x={-44} y={-11} width={88} height={18} rx={4} />
-          <text text-anchor="middle" y={2}>{`${round(size.width)} × ${round(size.height)}`}</text>
+          <SizeLabel text={`${round(size.width)} × ${round(size.height)}`} />
         </g>
       </svg>
     );
@@ -94,6 +115,7 @@ export function Overlay({ width, height }: { width: number; height: number }) {
               key={`r${i}`}
               class="ov-rotate"
               data-rotate=""
+              {...handleCursor(CORNER_HANDLES[i]!, angle, 'rotate')}
               cx={c.x + ((c.x - center!.x) / len) * 10}
               cy={c.y + ((c.y - center!.y) / len) * 10}
               r={11}
@@ -120,22 +142,18 @@ export function Overlay({ width, height }: { width: number; height: number }) {
               width={8}
               height={8}
               transform={`translate(${at.x} ${at.y}) rotate(${angle})`}
-              style={{ cursor: cursorFor(center!, at) }}
+              {...handleCursor(h, angle)}
             />
           );
         })}
       {turning && (
         <g class="ov-size" transform={`translate(${turning.pivot.x} ${turning.pivot.y})`}>
-          <rect x={-24} y={-9} width={48} height={18} rx={4} />
-          <text text-anchor="middle" y={1}>{`${Math.round(turning.angle)}°`}</text>
+          <SizeLabel text={`${Math.round(turning.angle)}°`} />
         </g>
       )}
       {frame && kind !== 'marquee' && kind !== 'rotate' && (
         <g class="ov-size" transform={`translate(${center!.x} ${Math.max(...corners!.map((c) => c.y)) + 18})`}>
-          <rect x={-36} y={-11} width={72} height={18} rx={4} />
-          <text text-anchor="middle" y={2}>
-            {`${round(frameW / zoom)} × ${round(frameH / zoom)}`}
-          </text>
+          <SizeLabel text={`${round(frameW / zoom)} × ${round(frameH / zoom)}`} />
         </g>
       )}
       {rect && <rect class="ov-marquee" x={rect.x} y={rect.y} width={rect.width} height={rect.height} />}

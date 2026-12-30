@@ -3,7 +3,8 @@ import { SvgRenderer } from '@/render/renderer';
 import { activeTool, doc, docVersion } from '@/state/editor';
 import { artboardBox, fitTo, view } from '@/state/view';
 import { attachStage, viewport } from '@/canvas/stage';
-import { gesture, installCanvasInteraction, spaceHeld } from '@/canvas/interaction';
+import { gesture, installCanvasInteraction, rotation, spaceHeld } from '@/canvas/interaction';
+import { cursor, gestureCursor } from '../cursors';
 import { importFiles, newDocument, pickFiles } from '../actions';
 import { TextEditor } from './TextEditor';
 import { artboardEditing } from '@/canvas/artboard';
@@ -12,7 +13,8 @@ import { animatedSvg, playing } from '../animation';
 
 /** Styles of the isolated stage. The user's own CSS lives in the same shadow tree but can't reach the app. */
 const STAGE_CSS = `
-  :host { display: block; position: absolute; inset: 0; overflow: hidden; }
+  :host { display: block; position: absolute; inset: 0; overflow: hidden; -webkit-user-select: none; user-select: none; }
+  .artboard, .artboard * { -webkit-user-select: none; user-select: none; }
   .artboard { position: absolute; transform-origin: 0 0; background: #fff;
     box-shadow: 0 1px 3px rgb(0 0 0 / .12), 0 12px 32px rgb(0 0 0 / .1); }
   .artboard > svg { display: block; width: 100% !important; height: 100% !important; overflow: hidden; }
@@ -107,12 +109,18 @@ export function Canvas() {
   }, [isPlaying, version]);
 
   const empty = doc.isEmpty;
+  // Resize and rotation keep their cursor (turning with the rotation) wherever the pointer goes.
+  const g = gesture.value;
+  const held = gestureCursor.value;
+  const heldCursor =
+    held && (g === 'resize' || g === 'rotate') ? cursor(held.kind, held.angle + (g === 'rotate' ? rotation.value?.angle ?? 0 : 0)) : undefined;
   const panning = spaceHeld.value || activeTool.value === 'hand';
 
   return (
     <main
       ref={canvasRef}
-      class={`canvas${dragging ? ' is-dragging' : ''}${panning ? ' is-panning' : ''}${gesture.value === 'pan' ? ' is-grabbing' : ''}${gesture.value === 'rotate' ? ' is-rotating' : ''}`}
+      class={`canvas${dragging ? ' is-dragging' : ''}${panning ? ' is-panning' : ''}${gesture.value === 'pan' ? ' is-grabbing' : ''}${gesture.value === 'rotate' ? ' is-rotating' : ''}${heldCursor ? ' has-cursor' : ''}`}
+      style={heldCursor ? { cursor: heldCursor } : undefined}
       data-tool={activeTool.value}
       onPointerDownCapture={(e) => {
         // While playing, a click on the canvas just goes back to editing.

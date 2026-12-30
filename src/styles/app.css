@@ -102,6 +102,9 @@ button {
 .canvas {
   position: absolute;
   inset: 0;
+  /* Drags (move, rotate, marquee) must not select the drawing's text; the text editor turns it back on. */
+  -webkit-user-select: none;
+  user-select: none;
   background-color: var(--bg);
   background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px);
   background-size: 20px 20px;
@@ -611,17 +614,13 @@ button {
 .ov-rotate {
   fill: transparent;
   pointer-events: all;
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M6 15a7 7 0 1 0 2-8' fill='none' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M6 15a7 7 0 1 0 2-8' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3Cpath d='M4 4l5 3-4 3z' fill='black' stroke='white' stroke-width='1'/%3E%3C/svg%3E") 12 12, alias;
 }
 
-.canvas.is-rotating {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M6 15a7 7 0 1 0 2-8' fill='none' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M6 15a7 7 0 1 0 2-8' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3Cpath d='M4 4l5 3-4 3z' fill='black' stroke='white' stroke-width='1'/%3E%3C/svg%3E") 12 12, alias;
+/* During a resize or rotation the canvas carries the cursor; nothing under the pointer overrides it. */
+.canvas.has-cursor * {
+  cursor: inherit !important;
 }
 
-.h-nw, .h-se { cursor: nwse-resize; }
-.h-ne, .h-sw { cursor: nesw-resize; }
-.h-n, .h-s { cursor: ns-resize; }
-.h-e, .h-w { cursor: ew-resize; }
 
 .ov-size rect {
   fill: var(--accent);
@@ -632,7 +631,7 @@ button {
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  dominant-baseline: middle;
+  dominant-baseline: central;
 }
 
 .ov-marquee {
