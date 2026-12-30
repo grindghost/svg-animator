@@ -5,6 +5,7 @@
  */
 import { invert, matrix, multiply, parseTransform, rectCorners, rectFromPoints, translate, type Matrix, type Point, type Rect } from '@/core/geometry';
 import type { NodeId } from '@/core/model';
+import { clipOwner } from '@/core/clip';
 import type { SvgRenderer } from '@/render/renderer';
 import { doc, inspectorOpen, layersOpen, panelsVisible } from '@/state/editor';
 import type { Viewport } from '@/state/view';
@@ -32,8 +33,28 @@ function graphics(id: NodeId): SVGGraphicsElement | null {
   return dom instanceof SVGGraphicsElement ? dom : null;
 }
 
+/**
+ * Clip shape user space → canvas: the clipped element's user space, then the
+ * clipPath's own transform (and its bounding box in objectBoundingBox units),
+ * then the shape's transform. The browser measures it as if it sat in <defs>.
+ */
+function clipShapeToCanvas(id: NodeId, owner: NodeId): Matrix | null {
+  const ownerSpace = elementToCanvas(owner);
+  if (!ownerSpace) return null;
+  const clip = doc.element(doc.get(id).parent!);
+  let m = multiply(ownerSpace, parseTransform(clip.attrs.transform));
+  if (clip.attrs.clipPathUnits === 'objectBoundingBox') {
+    const b = localBox(owner);
+    if (!b) return null;
+    m = multiply(m, matrix(b.width, 0, 0, b.height, b.x, b.y));
+  }
+  return multiply(m, parseTransform(doc.element(id).attrs.transform));
+}
+
 /** Element user space → canvas pixels (includes the element's own transform). */
 export function elementToCanvas(id: NodeId): Matrix | null {
+  const owner = doc.has(id) ? clipOwner(doc, id) : null;
+  if (owner) return clipShapeToCanvas(id, owner);
   const ctm = graphics(id)?.getScreenCTM();
   if (!ctm) return null;
   const o = canvasOrigin();

@@ -34,10 +34,17 @@ export function alignOffsets(boxes: readonly Rect[], ref: Rect, mode: AlignMode)
 
 /**
  * Equal gaps between boxes along one axis. The first and last boxes (by
- * position) stay put. If the boxes overlap too much for gaps, centers are
+ * position) stay put, or the master (`keyIndex`) when there is one. If the boxes overlap too much for gaps, centers are
  * spread evenly instead.
  */
-export function distributeOffsets(boxes: readonly Rect[], axis: 'x' | 'y'): Point[] {
+export function distributeOffsets(boxes: readonly Rect[], axis: 'x' | 'y', keyIndex = -1): Point[] {
+  const out = spread(boxes, axis);
+  // A master stays where it is: everything shifts by what it would have moved.
+  const k = out[keyIndex];
+  return k ? out.map((o) => ({ x: o.x - k.x, y: o.y - k.y })) : out;
+}
+
+function spread(boxes: readonly Rect[], axis: 'x' | 'y'): Point[] {
   const out = boxes.map(() => ({ x: 0, y: 0 }));
   if (boxes.length < 3) return out;
   const pos = (b: Rect) => (axis === 'x' ? b.x : b.y);

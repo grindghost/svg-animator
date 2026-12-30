@@ -398,6 +398,12 @@ button {
   margin: 0;
   padding: 0;
   outline: none;
+  border-radius: 8px;
+}
+
+/* Keyboard focus on the list: a soft ring, only when reached by keyboard. */
+.layers:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
 
 .panel-body:has(.layers) {
@@ -437,13 +443,40 @@ button {
 
 .layer-twisty {
   flex: none;
-  width: 14px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-right: -2px;
   padding: 0;
   border: 0;
+  border-radius: 4px;
   background: none;
-  color: var(--muted);
-  font-size: 10px;
+  color: var(--text);
+  opacity: 0.7;
   cursor: pointer;
+}
+
+button.layer-twisty:hover {
+  opacity: 1;
+  background: var(--surface-hover);
+}
+
+.layer-twisty svg {
+  transition: transform 0.12s ease;
+}
+
+.layer-twisty.is-open svg {
+  transform: rotate(90deg);
+}
+
+.layer.is-clip .layer-icon {
+  color: var(--accent);
+}
+
+.layer.is-clip:not(.is-selected) .layer-tag,
+.layer.is-clip:not(.is-selected) .layer-name {
+  font-style: italic;
 }
 
 .layer-icon {
@@ -603,6 +636,61 @@ button {
   stroke: var(--accent);
   stroke-width: 1.5;
   pointer-events: all;
+}
+
+/* Clip shapes: dashed around a clipped element, solid when the shape itself is selected. */
+.ov-clip {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.ov-clip-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12;
+  vector-effect: non-scaling-stroke;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.ov-clip-hit:hover + .ov-clip,
+.ov-clip:has(+ .ov-clip-hit:hover) {
+  stroke-width: 2.5;
+}
+
+.ov-clip.is-own {
+  stroke-dasharray: none;
+  stroke-width: 2;
+}
+
+/* The master of a multi-selection: what align and the pathfinder work from. */
+.ov-key {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  pointer-events: none;
+}
+
+/* Round-corner handles: a dot inside each corner, larger hit area via the stroke. */
+.ov-radius {
+  fill: #fff;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  paint-order: stroke;
+  pointer-events: all;
+  cursor: pointer;
+  transition: r 0.1s;
+}
+
+.ov-radius:hover,
+.canvas[class*='has-cursor'] .ov-radius {
+  r: 5;
+  fill: var(--accent);
+  stroke: #fff;
 }
 
 .ov-artboard {

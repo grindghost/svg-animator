@@ -2,10 +2,13 @@ import type { ComponentChildren } from 'preact';
 import type { ElementNode } from '@/core/model';
 import { doc, docVersion, togglePanel } from '@/state/editor';
 import { selection } from '@/state/selection';
-import { AlignButtons, OrderButtons } from './ArrangeButtons';
+import { AlignButtons, OrderButtons, PathfinderButtons } from './ArrangeButtons';
 import { AnimationSection } from './AnimationEditor';
 import { EffectsSection, FillSection, StrokeSection } from './Appearance';
-import { scope, select } from '@/state/selection';
+import { keyObject, scope, select } from '@/state/selection';
+import { clipOwner, clipShapesOf } from '@/core/clip';
+import { canReleaseClip, releaseClippingMask } from '../clip';
+import { kbd } from '../keys';
 import { animationDef } from '@/anim/catalog';
 import type { Rect } from '@/core/geometry';
 import { artboardBox } from '@/state/view';
@@ -119,6 +122,9 @@ export function Inspector() {
 
   if (selected.length) {
     const isTextBox = selected.length === 1 && selected[0]!.tag === 'text';
+    // Clip shapes only cut: their paint doesn't show.
+    const clipShapes = ids.every((id) => clipOwner(doc, id));
+    const clipped = canReleaseClip();
     return (
       <Panel side="right" title="Selection">
         <SelectionHeader nodes={selected} />
@@ -132,7 +138,39 @@ export function Inspector() {
             <span class="fld-label">Order</span>
             <OrderButtons count={selected.length} />
           </div>
+          {selected.length >= 2 && (
+            <div class="arrange-row">
+              <span class="fld-label">Combine</span>
+              <PathfinderButtons />
+            </div>
+          )}
+          {selected.length >= 2 && (
+            <p class="fld-help">
+              {keyObject.value
+                ? 'Aligning to the master (thick outline). Click it again to align to the artboard.'
+                : 'Click a selected element again to make it the master: the others align to it.'}
+            </p>
+          )}
         </Section>
+        {clipped && (
+          <Section title="Clipping mask">
+            <p class="fld-help">
+              {clipShapes
+                ? 'This shape is a clip: only what lies inside it shows. Move, resize or animate it to change what shows.'
+                : 'Only what lies inside the clip shape (dashed) shows. Select the clip shape in the layers to edit it.'}
+            </p>
+            <div class="button-row">
+              {!clipShapes && selected.length === 1 && (
+                <button class="btn small btn-outline" onClick={() => select(clipShapesOf(doc, ids[0]!).slice(0, 1))}>
+                  Edit clip shape
+                </button>
+              )}
+              <button class="btn small btn-outline" title={`Release clipping mask (${kbd('mod+alt+7')})`} onClick={releaseClippingMask}>
+                Release
+              </button>
+            </div>
+          </Section>
+        )}
         {isTextBox ? (
           <>
             <TextSection id={ids[0]!} />
@@ -140,10 +178,10 @@ export function Inspector() {
             <ListSection id={ids[0]!} />
           </>
         ) : (
-          <FillSection ids={ids} />
+          !clipShapes && <FillSection ids={ids} />
         )}
-        <StrokeSection ids={ids} />
-        <EffectsSection ids={ids} />
+        {!clipShapes && <StrokeSection ids={ids} />}
+        {!clipShapes && <EffectsSection ids={ids} />}
         <AnimationSection ids={ids} />
       </Panel>
     );

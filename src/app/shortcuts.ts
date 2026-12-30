@@ -1,5 +1,6 @@
 import { activeTool, history, panelsVisible, togglePanel, TOOLS } from '@/state/editor';
 import { escape, selection } from '@/state/selection';
+import { makeClippingMask, releaseClippingMask } from './clip';
 import { exportSvg, pickFiles, pickImages } from './actions';
 import { deleteSelection, duplicateSelection, nudge, selectAll } from './edit';
 import { alignSelection, groupSelection, orderSelection, toggleHiddenSelection, ungroupSelection, zoomToSelection } from './arrange';
@@ -39,6 +40,7 @@ export function installShortcuts(): () => void {
       if (e.code === 'BracketLeft' && hasSel) return run(() => orderSelection(e.shiftKey ? 'back' : 'backward'));
       if (e.code === 'KeyG' && hasSel) return run(() => (e.shiftKey ? ungroupSelection() : groupSelection()));
       if (e.code === 'KeyH' && e.shiftKey && hasSel) return run(toggleHiddenSelection);
+      if (e.code === 'Digit7' && hasSel) return run(() => (e.altKey ? releaseClippingMask() : makeClippingMask()));
       if (key === 'z') return run(() => (e.shiftKey ? history.redo() : history.undo()));
       if (key === 'y') return run(() => history.redo());
       if (key === 'o') return run(pickFiles);

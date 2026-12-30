@@ -4,6 +4,9 @@ import type { OrderOp } from '@/core/arrange';
 import { ALIGN_LABELS, type AlignMode } from '@/canvas/align';
 import { alignSelection, distributeSelection, orderSelection } from '../arrange';
 import { kbd } from '../keys';
+import { keyObject } from '@/state/selection';
+import type { BooleanOp } from '@/core/boolean';
+import { BOOLEAN_LABELS, pathfinder, pathfinderBlocker, pathfinderBusy } from '../pathfinder';
 
 const S = (d: string) => (
   <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">
@@ -46,7 +49,7 @@ export function AlignButtons({ count, after }: { count: number; after?: () => vo
     fn();
     after?.();
   };
-  const target = count === 1 ? ' to artboard' : '';
+  const target = keyObject.value ? ' to master' : ' to artboard';
   return (
     <div class="button-row" role="group" aria-label="Align">
       {(Object.keys(ALIGN_ICONS) as AlignMode[]).map((mode) => (
@@ -71,6 +74,51 @@ export function OrderButtons({ count }: { count: number }) {
       {(Object.keys(ORDER_ICONS) as OrderOp[]).map((op) => (
         <IconButton key={op} title={`${ORDER_TITLES[op]} (${kbd(ORDER_KEYS[op])})`} disabled={count === 0} onClick={() => orderSelection(op)}>
           {ORDER_ICONS[op]}
+        </IconButton>
+      ))}
+    </div>
+  );
+}
+
+/** Two overlapping squares, outlined, with the part each operation keeps filled. */
+const B = (keep: string, evenOdd = false) => (
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+    <path d="M2 2h8v8H2zM6 6h8v8H6z" fill="none" stroke="currentColor" stroke-width="1" opacity=".45" />
+    <path d={keep} fill="currentColor" fill-rule={evenOdd ? 'evenodd' : undefined} />
+  </svg>
+);
+
+const BOOLEAN_ICONS: Record<BooleanOp, JSX.Element> = {
+  unite: B('M2 2h8v4h4v8H6v-4H2z'),
+  subtract: B('M2 2h8v4H6v4H2z'),
+  intersect: B('M6 6h4v4H6z'),
+  exclude: B('M2 2h8v8H2zM6 6h8v8H6z', true),
+};
+
+const BOOLEAN_HINTS: Record<BooleanOp, string> = {
+  unite: 'merge the shapes into one',
+  subtract: 'cut the front shapes out of the back one',
+  intersect: 'keep only where the shapes overlap',
+  exclude: 'keep only where they don’t overlap',
+};
+
+/** Unite, subtract, intersect and exclude the selected shapes. */
+export function PathfinderButtons({ after }: { after?: () => void }) {
+  const blocker = pathfinderBlocker();
+  const busy = pathfinderBusy.value;
+  return (
+    <div class="button-row" role="group" aria-label="Combine shapes">
+      {(Object.keys(BOOLEAN_ICONS) as BooleanOp[]).map((op) => (
+        <IconButton
+          key={op}
+          title={blocker ?? `${BOOLEAN_LABELS[op]}: ${keyObject.value && op === 'subtract' ? 'cut the others out of the master' : BOOLEAN_HINTS[op]}`}
+          disabled={!!blocker || busy}
+          onClick={() => {
+            void pathfinder(op);
+            after?.();
+          }}
+        >
+          {BOOLEAN_ICONS[op]}
         </IconButton>
       ))}
     </div>

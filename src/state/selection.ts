@@ -5,6 +5,7 @@
 import { computed, signal } from '@preact/signals';
 import type { NodeId } from '@/core/model';
 import { doc } from './editor';
+import { clipOwner } from '@/core/clip';
 
 export const selection = signal<readonly NodeId[]>([]);
 
@@ -12,6 +13,21 @@ export const selection = signal<readonly NodeId[]>([]);
 export const scope = signal<NodeId | null>(null);
 
 export const selectionSet = computed(() => new Set(selection.value));
+
+/**
+ * The "master" of a multi-selection (clicked again once selected): align,
+ * distribute and the pathfinder work from it. Null aligns to the artboard.
+ */
+const keyChoice = signal<NodeId | null>(null);
+export const keyObject = computed(() => {
+  const k = keyChoice.value;
+  return k && selection.value.length > 1 && selectionSet.value.has(k) ? k : null;
+});
+
+/** Make `id` the master, or drop it if it already is. */
+export function toggleKeyObject(id: NodeId): void {
+  keyChoice.value = keyObject.value === id ? null : id;
+}
 
 /** Elements that are plumbing, never selected on the canvas. */
 const NON_VISUAL = new Set([
@@ -23,6 +39,8 @@ export function isSelectable(id: NodeId): boolean {
   if (!doc.has(id) || id === doc.rootId) return false;
   const node = doc.get(id);
   if (node.kind !== 'element' || NON_VISUAL.has(node.tag)) return false;
+  // The shapes of a clip in use are edited where they clip.
+  if (clipOwner(doc, id)) return true;
   // Nothing inside definitions is drawn where it sits.
   for (let cur = node.parent; cur; cur = doc.get(cur).parent) {
     const tag = doc.element(cur).tag;

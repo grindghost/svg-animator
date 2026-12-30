@@ -8,11 +8,12 @@ import { allHidden, canUngroup, groupSelection, orderSelection, toggleHiddenSele
 import { deleteSelection, duplicateSelection, menuCopy, menuPaste, selectAll } from '../edit';
 import { kbd } from '../keys';
 import { zoomActual, zoomFit } from './ZoomControls';
-import { AlignButtons, ORDER_KEYS } from './ArrangeButtons';
+import { AlignButtons, ORDER_KEYS, PathfinderButtons } from './ArrangeButtons';
 import { artboardEditing, fitArtboardToContent } from '@/canvas/artboard';
-import { clearSelection } from '@/state/selection';
+import { clearSelection, keyObject } from '@/state/selection';
+import { canReleaseClip, clipBlocker, makeClippingMask, releaseClippingMask } from '../clip';
 
-type Entry = { label: string; keys?: string; run: () => void; disabled?: boolean; danger?: boolean } | 'separator' | 'align';
+type Entry = { label: string; keys?: string; run: () => void; disabled?: boolean; danger?: boolean } | 'separator' | 'align' | 'pathfinder';
 
 function entries(count: number): Entry[] {
   if (count === 0) {
@@ -40,9 +41,15 @@ function entries(count: number): Entry[] {
     order('back'),
     'separator',
     'align',
+    ...(count >= 2 ? (['pathfinder'] as Entry[]) : []),
     'separator',
     { label: 'Group', keys: 'mod+g', run: groupSelection },
     { label: 'Ungroup', keys: 'mod+shift+g', run: ungroupSelection, disabled: !canUngroup() },
+    ...(canReleaseClip()
+      ? [{ label: 'Release clipping mask', keys: 'mod+alt+7', run: releaseClippingMask } as Entry]
+      : count >= 2
+        ? [{ label: 'Make clipping mask', keys: 'mod+7', run: makeClippingMask, disabled: !!clipBlocker() } as Entry]
+        : []),
     { label: allHidden() ? 'Show' : 'Hide', keys: 'mod+shift+h', run: toggleHiddenSelection },
     { label: 'Zoom to selection', keys: 'shift+2', run: zoomToSelection },
     'separator',
@@ -121,10 +128,18 @@ export function ContextMenu() {
     >
       {entries(count).map((entry, i) => {
         if (entry === 'separator') return <div key={i} class="menu-sep" role="separator" />;
+        if (entry === 'pathfinder') {
+          return (
+            <div key={i} class="menu-group">
+              <div class="menu-caption">Combine shapes</div>
+              <PathfinderButtons after={close} />
+            </div>
+          );
+        }
         if (entry === 'align') {
           return (
             <div key={i} class="menu-group">
-              <div class="menu-caption">Align{count === 1 ? ' to artboard' : ''}</div>
+              <div class="menu-caption">Align to {keyObject.value ? 'master' : 'artboard'}</div>
               <AlignButtons count={count} after={close} />
             </div>
           );

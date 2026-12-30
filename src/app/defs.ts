@@ -45,7 +45,7 @@ export function uniqueId(prefix: string): string {
 }
 
 /** The document's own <defs>, created first in the root if missing. */
-function ensureDefs(): NodeId {
+export function ensureDefs(): NodeId {
   const root = doc.root!;
   for (const child of root.children) {
     const node = doc.get(child);

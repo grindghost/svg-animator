@@ -2,11 +2,12 @@
 import { group, isHidden, modelSpaceOf, moveNodes, reorder, toggleHidden, ungroup, ungroupBlocker, type ArrangeContext, type OrderOp } from '@/core/arrange';
 import { multiply, unionRects, type Point } from '@/core/geometry';
 import type { NodeId } from '@/core/model';
+import { clipOwner } from '@/core/clip';
 import { ALIGN_LABELS, alignOffsets, distributeOffsets, type AlignMode } from '@/canvas/align';
 import { artboardCanvasRect, translateEach } from '@/canvas/interaction';
 import { canvasBox, elementToCanvas, viewport } from '@/canvas/stage';
 import { doc, history, notify } from '@/state/editor';
-import { isSelectable, scope, select, selection } from '@/state/selection';
+import { isSelectable, keyObject, scope, select, selection } from '@/state/selection';
 import { fitTo, view } from '@/state/view';
 
 /** Container space → canvas pixels, falling back to the model for hidden containers. */
@@ -34,6 +35,10 @@ export function orderSelection(op: OrderOp): void {
 export function groupSelection(): void {
   const ids = selected();
   if (!ids.length) return;
+  if (ids.some((id) => clipOwner(doc, id))) {
+    notify('Clip shapes can’t be grouped (SVG clips hold shapes only).', 'error');
+    return;
+  }
   const gid = group(arrangeContext, ids);
   if (!gid) return;
   scopeTo(gid);
@@ -60,8 +65,9 @@ export function alignSelection(mode: AlignMode): void {
   const ids = selected().filter((id) => canvasBox(id));
   if (!ids.length) return;
   const boxes = ids.map((id) => canvasBox(id)!);
-  // One element aligns to the artboard, several to their common box.
-  const ref = ids.length === 1 ? artboardCanvasRect() : unionRects(boxes)!;
+  // To the master when there is one, otherwise to the artboard.
+  const key = keyObject.value;
+  const ref = key && ids.includes(key) ? canvasBox(key)! : artboardCanvasRect();
   const offsets = alignOffsets(boxes, ref, mode);
   translateEach(new Map(ids.map((id, i) => [id, offsets[i]!])), ALIGN_LABELS[mode]);
 }
@@ -69,7 +75,8 @@ export function alignSelection(mode: AlignMode): void {
 export function distributeSelection(axis: 'x' | 'y'): void {
   const ids = selected().filter((id) => canvasBox(id));
   if (ids.length < 3) return;
-  const offsets = distributeOffsets(ids.map((id) => canvasBox(id)!), axis);
+  const key = keyObject.value;
+  const offsets = distributeOffsets(ids.map((id) => canvasBox(id)!), axis, key ? ids.indexOf(key) : -1);
   translateEach(new Map<NodeId, Point>(ids.map((id, i) => [id, offsets[i]!])), axis === 'x' ? 'Distribute horizontally' : 'Distribute vertically');
 }
 

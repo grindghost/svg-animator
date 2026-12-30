@@ -2,9 +2,12 @@
 import { useState } from 'preact/hooks';
 import type { NodeId } from '@/core/model';
 import type { TransformKey } from '@/core/transform-props';
-import { history } from '@/state/editor';
+import { doc, history } from '@/state/editor';
+import { SetAttrsCommand } from '@/core/commands';
+import { maxRadius, radiusAttrs, readRadius } from '@/core/corner-radius';
+import { localBox } from '@/canvas/stage';
 import { selectionProps, setSelectionProp } from '../transform';
-import { NumberInput, Section } from './Fields';
+import { NumberInput, Section, SliderField } from './Fields';
 
 const LinkIcon = ({ on }: { on: boolean }) => (
   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
@@ -99,6 +102,32 @@ export function TransformSection({ ids }: { ids: readonly NodeId[] }) {
           </div>
         </div>
       )}
+      {ids.length > 0 && ids.every((id) => doc.has(id) && doc.element(id).tag === 'rect') && <CornerRadiusField ids={ids} />}
     </Section>
+  );
+}
+
+/** Rounded corners of the selected rects (the same as dragging their corner dots on the canvas). */
+function CornerRadiusField({ ids }: { ids: readonly NodeId[] }) {
+  const rects = ids.flatMap((id) => {
+    const box = localBox(id);
+    return box ? [{ id, box, r: Math.max(...Object.values(readRadius(doc.element(id).attrs, box))) }] : [];
+  });
+  if (!rects.length) return null;
+  const max = Math.max(...rects.map((x) => maxRadius(x.box)));
+  const fmt = (v: number) => String(Math.round(v * 100) / 100);
+  const set = (v: number) =>
+    history.execute(
+      new SetAttrsCommand(doc, new Map(rects.map((x) => [x.id, radiusAttrs(Math.min(maxRadius(x.box), Math.max(0, v)), fmt)])), 'Corner radius'),
+    );
+  return (
+    <SliderField
+      label="Corner radius"
+      value={Math.round(rects[0]!.r * 100) / 100}
+      min={0}
+      max={Math.max(1, Math.floor(max * 100) / 100)}
+      step={max > 20 ? 1 : 0.1}
+      onChange={set}
+    />
   );
 }

@@ -8,12 +8,14 @@ import { formatTransform, parseTransform, rectContains, rectsIntersect, rotate, 
 import { SetAttrsCommand } from '@/core/commands';
 import type { NodeId } from '@/core/model';
 import { activeTool, doc, history } from '@/state/editor';
-import { clearSelection, isSelectable, scope, scopeChildren, scopeLevel, select, selection, selectionSet, toggleSelected } from '@/state/selection';
+import { clearSelection, toggleKeyObject, isSelectable, scope, scopeChildren, scopeLevel, select, selection, selectionSet, toggleSelected } from '@/state/selection';
 import { artboardBox, panBy, view, zoomAt } from '@/state/view';
 import { canvasBox, elementToCanvas, localBox, nodeAtEvent, parentToCanvas } from './stage';
 import { artboardEditing, resizedArtboard, setArtboard } from './artboard';
 import { editText, finishPen, penActive, penBackspace, penDown, penHover, placeText, shapeDraw } from './draw';
 
+import { maxRadius, radiusAttrs, radiusFromPoint, type Corner } from '@/core/corner-radius';
+import { clipOwner } from '@/core/clip';
 import { applyScreenTransform, resizeTransform, rotationAngle, snapBox, snapLines, type Handle } from './transform-ops';
 
 // ---------- State the overlay draws ----------
@@ -21,11 +23,13 @@ import { applyScreenTransform, resizeTransform, rotationAngle, snapBox, snapLine
 export const hoverId = signal<NodeId | null>(null);
 export const marquee = signal<Rect | null>(null);
 export const guides = signal<{ x: number | null; y: number | null }>({ x: null, y: null });
-export type GestureKind = 'idle' | 'pan' | 'move' | 'resize' | 'rotate' | 'marquee' | 'draw';
+export type GestureKind = 'idle' | 'pan' | 'move' | 'resize' | 'rotate' | 'radius' | 'marquee' | 'draw';
 
 /** The rotation being dragged, for the overlay's angle label (canvas px). */
 export const rotation = signal<{ pivot: Point; angle: number } | null>(null);
 export const gesture = signal<GestureKind>('idle');
+/** The corner radius being dragged, for the overlay's label (in the rect's units, at a canvas point). */
+export const radiusDrag = signal<{ at: Point; r: number } | null>(null);
 export const spaceHeld = signal(false);
 
 const DRAG_THRESHOLD = 3;
@@ -184,7 +188,8 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
     }, 0);
   };
 
-  const startMove = (e: PointerEvent) => {
+  /** `onClick` runs instead when the pointer comes up without moving. */
+  const startMove = (e: PointerEvent, onClick?: () => void) => {
     let targets: TransformTarget[] = [];
     let startBox: Rect | null = null;
     let snap = snapLines([]);
@@ -213,6 +218,7 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
       },
       end: (moved) => {
         if (moved && history.inTransaction) history.commit();
+        if (!moved) onClick?.();
       },
       abort: () => {
         if (history.inTransaction) history.rollback();
@@ -271,6 +277,45 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
       },
       abort: () => {
         rotation.value = null;
+        if (history.inTransaction) history.rollback();
+      },
+    }, 0);
+  };
+
+  /** Drag a corner's radius handle: every selected rect takes the same radius. */
+  const startRadius = (e: PointerEvent, corner: Corner, id: NodeId) => {
+    if (!doc.has(id) || doc.element(id).tag !== 'rect') return;
+    const toCanvas = elementToCanvas(id);
+    const box = localBox(id);
+    if (!toCanvas || !box) return;
+    const rects = selection.value.filter((s) => doc.has(s) && doc.element(s).tag === 'rect');
+    const limits = new Map(rects.map((r) => [r, localBox(r)]));
+    const toLocal = invert(toCanvas);
+    const start = local(e);
+    // Round to what one screen pixel is worth in the rect's units.
+    const unit = 1 / (Math.hypot(toCanvas.a, toCanvas.b) || 1);
+    const step = unit >= 1 ? 1 : unit >= 0.1 ? 0.1 : 0.01;
+    const format = (v: number) => String(Math.round(v * 100) / 100);
+    drag(e, 'radius', {
+      begin: () => history.begin('Corner radius'),
+      move: (d, ev) => {
+        const p = { x: start.x + d.x, y: start.y + d.y };
+        let r = Math.round(radiusFromPoint(box, corner, apply(toLocal, p)) / step) * step;
+        // Shift: steps of 5 units.
+        if (ev.shiftKey) r = Math.round(r / 5) * 5;
+        const patches = new Map(rects.map((rid) => {
+          const b = limits.get(rid);
+          return [rid, radiusAttrs(b ? Math.min(r, maxRadius(b)) : r, format)] as const;
+        }));
+        history.execute(new SetAttrsCommand(doc, patches, 'Corner radius'));
+        radiusDrag.value = { at: p, r };
+      },
+      end: (moved) => {
+        radiusDrag.value = null;
+        if (moved && history.inTransaction) history.commit();
+      },
+      abort: () => {
+        radiusDrag.value = null;
         if (history.inTransaction) history.rollback();
       },
     }, 0);
@@ -395,14 +440,29 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
 
     const handle = (e.target as Element | null)?.closest?.('[data-handle]')?.getAttribute('data-handle') as Handle | null;
     if (handle) return startResize(e, handle);
+    // The clip outline drawn by the overlay: picks the clip shape.
+    const clipHit = (e.target as Element | null)?.closest?.('[data-clip-id]')?.getAttribute('data-clip-id');
+    if (clipHit && doc.has(clipHit)) {
+      if (e.shiftKey) toggleSelected(clipHit);
+      else if (!selectionSet.value.has(clipHit)) select([clipHit]);
+      if (selectionSet.value.has(clipHit)) startMove(e);
+      return;
+    }
+    const radiusDot = (e.target as Element | null)?.closest?.('[data-radius]');
+    if (radiusDot) return startRadius(e, radiusDot.getAttribute('data-radius') as Corner, radiusDot.getAttribute('data-radius-id')!);
     if ((e.target as Element | null)?.closest?.('[data-rotate]')) return startRotate(e);
 
     const target = targetOf(e);
     const p = local(e);
+    // A selected clip shape isn't drawn, so nothing hits it: its frame is what moves it.
+    const clipBox = !e.shiftKey && selection.value.length && selection.value.every((id) => clipOwner(doc, id)) ? selectionBox() : null;
+    if (clipBox && rectContains(clipBox, p)) return startMove(e);
     if (target) {
+      // A click on an element of a multi-selection makes it the master (again: no master).
+      const wasSelected = selectionSet.value.has(target) && selection.value.length > 1;
       if (e.shiftKey) toggleSelected(target);
       else if (!selectionSet.value.has(target)) select([target]);
-      if (selectionSet.value.has(target)) startMove(e);
+      if (selectionSet.value.has(target)) startMove(e, wasSelected && !e.shiftKey ? () => toggleKeyObject(target) : undefined);
       return;
     }
     const box = selectionBox();

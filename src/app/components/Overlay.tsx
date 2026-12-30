@@ -1,14 +1,19 @@
-import { docVersion } from '@/state/editor';
-import { selection } from '@/state/selection';
+import { doc, docVersion } from '@/state/editor';
+import { keyObject, scope, selection } from '@/state/selection';
 import { view } from '@/state/view';
-import { framePoint, gesture, guides, hoverId, marquee, rotation, selectionFrame } from '@/canvas/interaction';
-import { canvasQuad } from '@/canvas/stage';
+import { framePoint, gesture, guides, hoverId, marquee, radiusDrag, rotation, selectionFrame } from '@/canvas/interaction';
+import { canvasQuad, elementToCanvas, localBox } from '@/canvas/stage';
+import { CORNERS, radiusHandle, readRadius } from '@/core/corner-radius';
+import { clipOwner, clipShapesOf } from '@/core/clip';
+import { shapePathData } from '@/core/shape-path';
+import { apply } from '@/core/geometry';
 import { penOverlay, textEditing } from '@/canvas/draw';
 import { artboardEditing } from '@/canvas/artboard';
 import { artboardCanvasRect } from '@/canvas/interaction';
 import { artboardBox } from '@/state/view';
 import { HANDLE_POS, HANDLES, type Handle } from '@/canvas/transform-ops';
 import type { Point } from '@/core/geometry';
+import type { NodeId } from '@/core/model';
 import { cursor, gestureCursor, type CursorKind } from '../cursors';
 
 const poly = (pts: Point[]) => pts.map((p) => `${p.x},${p.y}`).join(' ');
@@ -35,6 +40,39 @@ function handleCursor(h: Handle, angle: number, kind: CursorKind = isCorner(h) ?
  * selection outlines, transform handles, marquee and snap guides.
  * It never lives inside the document.
  */
+/** Round-corner handles of a single selected rect, in canvas px (none when it is too small on screen). */
+function radiusHandles(id: NodeId): { id: NodeId; corner: (typeof CORNERS)[number]; at: Point }[] {
+  if (!doc.has(id) || doc.element(id).tag !== 'rect') return [];
+  const m = elementToCanvas(id);
+  const box = localBox(id);
+  if (!m || !box) return [];
+  const sx = Math.hypot(m.a, m.b);
+  const sy = Math.hypot(m.c, m.d);
+  if (box.width * sx < 40 || box.height * sy < 40) return [];
+  const { rx } = readRadius(doc.element(id).attrs, box);
+  const min = 12 / Math.min(sx, sy);
+  return CORNERS.map((corner) => ({ id, corner, at: apply(m, radiusHandle(box, corner, rx, min)) }));
+}
+
+/**
+ * Outlines of the clip shapes tied to the selection: those of a selected
+ * clipped element (dashed), or a selected clip shape itself.
+ */
+function clipOutlines(ids: readonly NodeId[]): { id: NodeId; d: string | null; m: string; quad: Point[] | null; own: boolean }[] {
+  const shapes = new Map<NodeId, boolean>();
+  for (const id of ids) {
+    if (!doc.has(id)) continue;
+    if (clipOwner(doc, id)) shapes.set(id, true);
+    for (const s of clipShapesOf(doc, id)) if (!shapes.has(s)) shapes.set(s, false);
+  }
+  return [...shapes].flatMap(([id, own]) => {
+    const m = elementToCanvas(id);
+    if (!m) return [];
+    const d = shapePathData(doc.element(id));
+    return [{ id, own, d: d || null, m: `matrix(${m.a} ${m.b} ${m.c} ${m.d} ${m.e} ${m.f})`, quad: d ? null : canvasQuad(id) }];
+  });
+}
+
 /** A pill centered on the group's origin, its text centered inside. */
 function SizeLabel({ text }: { text: string }) {
   const width = Math.max(36, text.length * 6.6 + 14);
@@ -92,6 +130,8 @@ export function Overlay({ width, height }: { width: number; height: number }) {
   const frame = ids.length && !textEditing.value ? selectionFrame(ids) : null;
   const quads = ids.map((id) => canvasQuad(id)).filter((q): q is Point[] => !!q);
   const hoverQuad = hover && !ids.includes(hover) ? canvasQuad(hover) : null;
+  const key = keyObject.value;
+  const keyQuad = key ? canvasQuad(key) : null;
   const zoom = view.value.zoom;
   const showHandles = !!frame && kind !== 'move' && kind !== 'marquee' && kind !== 'rotate';
   // Frame corners (nw, ne, se, sw), center, on-screen side lengths and angle.
@@ -105,6 +145,22 @@ export function Overlay({ width, height }: { width: number; height: number }) {
     <svg class="overlay" width={width} height={height} aria-hidden="true">
       {hoverQuad && <polygon class="ov-hover" points={poly(hoverQuad)} />}
       {quads.length > 1 && quads.map((q, i) => <polygon key={i} class="ov-item" points={poly(q)} />)}
+      {kind !== 'move' &&
+        clipOutlines([...ids, ...(hover ? [hover] : []), ...(scope.value ? [scope.value] : [])]).map(({ id, d, m, quad, own }) => {
+          const cls = `ov-clip${own ? ' is-own' : ''}`;
+          // A wide invisible stroke along the outline: the way to pick the clip on the canvas.
+          return d ? (
+            <g key={`clip${id}`}>
+              <path class={cls} d={d} transform={m} />
+              <path class="ov-clip-hit" data-clip-id={id} d={d} transform={m} />
+            </g>
+          ) : quad ? (
+            <g key={`clip${id}`}>
+              <polygon class={cls} points={poly(quad)} />
+              <polygon class="ov-clip-hit" data-clip-id={id} points={poly(quad)} />
+            </g>
+          ) : null;
+        })}
       {frame && <polygon class="ov-box" points={poly(corners!)} />}
       {showHandles &&
         // Rotate zones just outside each corner, under the resize handles.
@@ -122,7 +178,18 @@ export function Overlay({ width, height }: { width: number; height: number }) {
             />
           );
         })}
+      {key && keyQuad && <polygon class="ov-key" points={poly(keyQuad)} />}
+      {(showHandles || kind === 'radius') &&
+        ids.flatMap(radiusHandles).map(({ id, corner, at }) => (
+          <circle key={`c${id}${corner}`} class="ov-radius" data-radius={corner} data-radius-id={id} cx={at.x} cy={at.y} r={4} />
+        ))}
+      {radiusDrag.value && (
+        <g class="ov-size" transform={`translate(${radiusDrag.value.at.x + 34} ${radiusDrag.value.at.y + 22})`}>
+          <SizeLabel text={`Radius ${round(radiusDrag.value.r)}`} />
+        </g>
+      )}
       {showHandles &&
+        kind !== 'radius' &&
         HANDLES.map((h: Handle) => {
           const [fx, fy] = HANDLE_POS[h];
           // A flat shape only resizes along its length.

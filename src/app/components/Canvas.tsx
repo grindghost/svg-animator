@@ -42,10 +42,12 @@ export function Canvas() {
     shadow.appendChild(artboard);
     artboardRef.current = artboard;
     // Playback layer: the exported file itself, so what plays is what downloads.
+    // It comes first: both copies share ids, and `url(#id)` (clips, gradients…)
+    // takes the first in the tree, which must be the one that plays.
     const preview = document.createElement('div');
     preview.className = 'artboard is-preview';
     preview.style.display = 'none';
-    shadow.appendChild(preview);
+    shadow.insertBefore(preview, artboard);
     previewRef.current = preview;
 
     // Opening a file fits it on screen.
