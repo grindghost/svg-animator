@@ -3,7 +3,7 @@ import { InsertCommand } from '@/core/commands';
 import { reidentify, type ElementNode, type Subtree } from '@/core/model';
 import { dedupeIds, idsIn } from '@/io/ids';
 import { importFile, type ImportResult } from '@/io/import';
-import { serializeDocument } from '@/io/serialize';
+import { animatedSvg } from './animation';
 import { dirty, doc, fileName, history, notify } from '@/state/editor';
 
 const IMPORTABLE = /\.(svg|svganim)$/i;
@@ -70,7 +70,7 @@ function addIntoDocument(subtree: Subtree, name: string): void {
 
 export function exportSvg(): void {
   if (doc.isEmpty) return;
-  const text = serializeDocument(doc, { pretty: true });
+  const text = animatedSvg({ pretty: true });
   const base = (fileName.value ?? 'animation.svg').replace(/\.(svg|svganim)$/i, '');
   download(new Blob([text], { type: 'image/svg+xml' }), `${base}.svg`);
   dirty.value = false;

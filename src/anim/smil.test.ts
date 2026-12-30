@@ -1,0 +1,136 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { SvgDocument, type AnimationSpec } from '@/core/model';
+import { importText } from '@/io/import';
+import { serializeDocument } from '@/io/serialize';
+import { ANIMATIONS, createAnimation, normalizeAnimation } from './catalog';
+import { bezierAt, smilKeys } from './keyframes';
+import { animationMarkup } from './smil';
+
+const box = { x: 10, y: 20, width: 40, height: 60 };
+let n = 0;
+const ctx = { box, uid: () => `fx${++n}` };
+
+function parse(markup: string): Document {
+  const dom = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${markup}</svg>`, 'image/svg+xml');
+  expect(dom.querySelector('parsererror')).toBeNull();
+  return dom;
+}
+
+describe('keyframes', () => {
+  it('evaluates CSS easings', () => {
+    expect(bezierAt([0, 0, 1, 1], 0.3)).toBeCloseTo(0.3, 4);
+    expect(bezierAt([0.42, 0, 0.58, 1], 0.5)).toBeCloseTo(0.5, 4);
+  });
+  it('splits overshooting easings into linear pieces', () => {
+    const keys = smilKeys([{ t: 0, value: { v: 0 }, ease: [0.25, 1.5, 0.5, 1] }, { t: 1, value: { v: 10 } }], { v: 0 }, 10);
+    expect(keys).toHaveLength(11);
+    expect(Math.max(...keys.map((k) => k.value.v))).toBeGreaterThan(10); // the overshoot survives
+  });
+});
+
+describe('SMIL generation', () => {
+  it.each(ANIMATIONS.map((a) => a.type))('%s renders valid SMIL', (type) => {
+    const spec = createAnimation(type);
+    if (type === 'offset-path') spec.params.path = 'M0 0 L100 0';
+    const out = animationMarkup([spec], ctx);
+    const dom = parse(out.before + '<rect/>' + out.after + out.defs.join('') + out.inside);
+    const anims = [...dom.querySelectorAll('animate, animateTransform, animateMotion')];
+    expect(anims.length).toBeGreaterThan(0);
+    for (const a of anims) {
+      expect(a.getAttribute('data-sa-generated')).not.toBeNull();
+      expect(a.getAttribute('repeatCount')).toBe('indefinite');
+      const values = a.getAttribute('values');
+      const times = a.getAttribute('keyTimes');
+      if (values && times) {
+        expect(values.split(';').length).toBe(times.split(';').length);
+        const t = times.split(';').map(Number);
+        expect(t[0]).toBe(0);
+        expect(t.at(-1)).toBe(1);
+        t.forEach((v, i) => i && expect(v).toBeGreaterThanOrEqual(t[i - 1]!));
+      }
+      const splines = a.getAttribute('keySplines');
+      if (splines) {
+        expect(splines.split(';').length).toBe(times!.split(';').length - 1);
+        for (const v of splines.split(/[;\s]+/).map(Number)) expect(v >= 0 && v <= 1).toBe(true);
+      }
+    }
+  });
+
+  it('pivots scaling on the element center, in the parent space', () => {
+    const out = animationMarkup([createAnimation('beating')], ctx);
+    expect(out.before).toContain('type="translate" values="30 50;');
+    expect(out.before).toContain('type="scale"');
+    expect(out.before).toContain('values="-30 -50;-30 -50"');
+  });
+
+  it('nests one wrapper per animation and applies timing', () => {
+    const a: AnimationSpec = { ...createAnimation('spin'), delay: 0.5, repeat: 3 };
+    const out = animationMarkup([a, createAnimation('fade')], ctx);
+    expect(out.before.match(/<g data-sa-generated="wrap"/g)).toHaveLength(2);
+    expect(out.after).toBe('</g></g>');
+    expect(out.before).toContain('begin="0.5s"');
+    expect(out.before).toContain('repeatCount="3" fill="freeze"');
+  });
+
+  it('puts filters in defs and dashes on the element', () => {
+    const blur = animationMarkup([createAnimation('blur')], ctx);
+    expect(blur.defs[0]).toContain('<feGaussianBlur');
+    expect(blur.before).toMatch(/filter="url\(#fx\d+\)"/);
+    const dash = animationMarkup([createAnimation('stroke-dash')], ctx);
+    expect(dash.before).toBe('');
+    expect(dash.inside).toContain('stroke-dashoffset');
+  });
+
+  it('skips a path animation without a path, and unknown types', () => {
+    expect(animationMarkup([createAnimation('offset-path')], ctx).before).toBe('');
+    expect(animationMarkup([{ id: 'x', type: 'warp-drive', duration: 1, params: {} }], ctx).before).toBe('');
+  });
+});
+
+describe('v1 parameters', () => {
+  const v1 = (type: string, params: AnimationSpec['params'], duration = 1) =>
+    normalizeAnimation({ id: 'a', type, duration, params, origin: 'v1' });
+  it('maps numeric directions to named ones', () => {
+    expect(v1('spin', { direction: -1 }).params.direction).toBe('ccw');
+    expect(v1('yoyo', { distance: 30, direction: 2 }).params).toEqual({ distance: 30, direction: 'up' });
+    expect(v1('bungee', { distance: 80, direction: 4 }).params.direction).toBe('left');
+    expect(v1('orbit', { diameter: 100, direction: -1, orient: 1 }).params).toEqual({ diameter: 100, direction: 'ccw', orient: true });
+  });
+  it('takes the boiling speed as the duration and fills defaults', () => {
+    const spec = v1('boiled', { intensity: 4, frequency: 0.02, speed: 7, to: 60 }, 5);
+    expect(spec.duration).toBe(7);
+    expect(spec.origin).toBeUndefined();
+    expect(v1('beating', {}).params.amplitude).toBe(1.2);
+  });
+  it('coerces untrusted values', () => {
+    const spec = normalizeAnimation({ id: '', type: 'spin', duration: 'x' as unknown as number, params: { direction: 'sideways' }, delay: -3 });
+    expect(spec.id).not.toBe('');
+    expect(spec.duration).toBe(1);
+    expect(spec.delay).toBe(0);
+    expect(spec.params.direction).toBe('cw');
+  });
+});
+
+describe('export round trip', () => {
+  const fixture = readFileSync(join(import.meta.dirname, '../io/__fixtures__/v1-animated.svg'), 'utf8');
+
+  it('exports SMIL and reopens to the same model', () => {
+    const doc = new SvgDocument();
+    const first = importText(fixture, 'logo.svg');
+    doc.load(first.subtree);
+    const render = (_: unknown, anims: readonly AnimationSpec[], uid: () => string) => animationMarkup(anims, { box, uid });
+    const out = serializeDocument(doc, { renderAnimations: render });
+    expect(out).toContain('<animateTransform');
+    expect(out).toContain('data-sa-generated="wrap"');
+
+    const again = importText(out, 'logo.svg');
+    const reopened = new SvgDocument();
+    reopened.load(again.subtree);
+    const tags = (d: SvgDocument) => [...d.walk()].flatMap((n) => (n.kind === 'element' ? [n.tag] : [])).join(' ');
+    expect(tags(reopened)).toBe(tags(doc));
+    const anims = (d: SvgDocument) => d.animatedNodes().map((id) => d.animationsOf(id).map((a) => [a.type, a.duration, a.params]));
+    expect(anims(reopened)).toEqual(anims(doc));
+  });
+});

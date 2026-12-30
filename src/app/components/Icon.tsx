@@ -1,6 +1,6 @@
 import type { ToolId } from '@/state/editor';
 
-export type IconName = ToolId | 'undo' | 'redo' | 'layers' | 'sliders' | 'upload' | 'download';
+export type IconName = ToolId | 'undo' | 'redo' | 'layers' | 'sliders' | 'upload' | 'download' | 'play' | 'stop';
 
 /** 24×24 stroke icons. Paths only, so they inherit `currentColor`. */
 const PATHS: Record<IconName, string> = {
@@ -18,6 +18,8 @@ const PATHS: Record<IconName, string> = {
   sliders: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4',
   upload: 'M12 16V4M7 9l5-5 5 5M4 20h16',
   download: 'M12 4v12M7 11l5 5 5-5M4 20h16',
+  play: 'M7 4.5v15l12-7.5z',
+  stop: 'M6 6h12v12H6z',
 };
 
 export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {

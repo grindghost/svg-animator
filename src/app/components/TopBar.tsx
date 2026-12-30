@@ -1,6 +1,7 @@
 import { dirty, doc, docVersion, fileName, history, historyState, inspectorOpen, layersOpen, togglePanel } from '@/state/editor';
 import { closeDocument, exportSvg, pickFiles } from '../actions';
 import { Icon } from './Icon';
+import { hasAnimations, playing, togglePlay } from '../animation';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 const MOD = isMac ? '⌘' : 'Ctrl+';
@@ -61,6 +62,16 @@ export function TopBar() {
           onClick={() => history.redo()}
         >
           <Icon name="redo" />
+        </button>
+        <span class="divider" />
+        <button
+          class={`btn btn-play${playing.value ? ' is-playing' : ''}`}
+          disabled={!hasDoc || (!playing.value && !hasAnimations())}
+          aria-pressed={playing.value}
+          title={hasAnimations() ? `${playing.value ? 'Stop' : 'Play'} the animation (⇧Space)` : 'Add an animation to play it'}
+          onClick={() => togglePlay()}
+        >
+          <Icon name={playing.value ? 'stop' : 'play'} size={16} /> {playing.value ? 'Stop' : 'Play'}
         </button>
         <span class="divider" />
         <button class="btn" title={`Open or add SVG files (${MOD}O)`} onClick={pickFiles}>

@@ -43,6 +43,10 @@ export interface AnimationSpec {
   /** Seconds per cycle. */
   duration: number;
   params: Record<string, ParamValue>;
+  /** Seconds before the first cycle. Default 0. */
+  delay?: number;
+  /** Number of cycles; 0 or missing = forever. */
+  repeat?: number;
   /** Set when the spec was migrated from a v1 file and its params still use v1 conventions. */
   origin?: 'v1';
 }

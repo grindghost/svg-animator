@@ -4,6 +4,7 @@ import { exportSvg, pickFiles } from './actions';
 import { deleteSelection, duplicateSelection, nudge, selectAll } from './edit';
 import { alignSelection, groupSelection, orderSelection, toggleHiddenSelection, ungroupSelection, zoomToSelection } from './arrange';
 import type { AlignMode } from '@/canvas/align';
+import { playing, togglePlay } from './animation';
 import { zoomActual, zoomFit, zoomIn, zoomOut } from './components/ZoomControls';
 
 function isTyping(target: EventTarget | null): boolean {
@@ -56,6 +57,8 @@ export function installShortcuts(): () => void {
       return;
     }
 
+    if (e.shiftKey && e.code === 'Space') return run(() => togglePlay());
+    if (key === 'escape' && playing.value) return run(() => togglePlay(false));
     if (e.shiftKey && e.code === 'Digit1') return run(zoomFit);
     if (e.shiftKey && e.code === 'Digit0') return run(zoomActual);
     if (e.shiftKey && e.code === 'Digit2') return run(zoomToSelection);

@@ -853,3 +853,215 @@ button {
   color: var(--muted);
   font-size: 11px;
 }
+
+/* ---------- Playback ---------- */
+
+.btn-play.is-playing {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* ---------- Animation editor ---------- */
+
+.select {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.add-animation {
+  margin-top: 6px;
+  color: var(--accent);
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.anim-card {
+  margin-bottom: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.anim-card.is-open {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+}
+
+.anim-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 4px;
+}
+
+.anim-title {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.anim-twisty {
+  width: 10px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.anim-name {
+  font-weight: 600;
+}
+
+.anim-summary {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon-btn.tiny {
+  width: 22px;
+  height: 22px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.icon-btn.tiny:disabled {
+  opacity: 0.3;
+}
+
+.anim-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 10px 10px;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.field-column {
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+.field-label {
+  color: var(--muted);
+}
+
+.field-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field-control input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.field-number {
+  width: 54px;
+  height: 24px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+  font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-align: right;
+}
+
+.field-unit {
+  width: 14px;
+  color: var(--muted);
+}
+
+.field-toggle {
+  display: flex;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.field-toggle input {
+  accent-color: var(--accent);
+}
+
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--surface-hover);
+}
+
+.segmented button {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.segmented button.is-on {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+}
+
+.path-data {
+  width: 100%;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+  resize: vertical;
+}
+
+.list-button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.list-button:hover {
+  background: var(--surface-hover);
+}

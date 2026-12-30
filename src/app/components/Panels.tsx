@@ -3,6 +3,9 @@ import type { ElementNode } from '@/core/model';
 import { doc, docVersion, togglePanel } from '@/state/editor';
 import { selection } from '@/state/selection';
 import { AlignButtons, OrderButtons } from './ArrangeButtons';
+import { AnimationSection } from './AnimationEditor';
+import { scope, select } from '@/state/selection';
+import { animationDef } from '@/anim/catalog';
 
 export function Panel({ side, title, children }: { side: 'left' | 'right'; title: string; children: ComponentChildren }) {
   const which = side === 'left' ? 'layers' : 'inspector';
@@ -64,9 +67,11 @@ export function Inspector() {
             <AlignButtons count={selected.length} />
             <OrderButtons count={selected.length} />
           </div>
-          <p class="muted small">Styling and animation controls arrive in the next phases.</p>
         </section>
       )}
+      {selected.length > 0 && <AnimationSection ids={selected.map((n) => n.id)} />}
+      {!selected.length && (
+      <>
       <dl class="props">
         <dt>View box</dt>
         <dd>{root.attrs.viewBox ?? '—'}</dd>
@@ -82,12 +87,20 @@ export function Inspector() {
           <ul class="list">
             {animated.map(({ node, anims }) => (
               <li key={node.id}>
-                <span class="list-main">{label(node)}</span>
-                <span class="muted">{anims.map((a) => `${a.type} ${a.duration}s`).join(', ')}</span>
+                <button
+                  class="list-button"
+                  onClick={() => {
+                    const parent = node.parent;
+                    scope.value = parent && parent !== doc.rootId ? parent : null;
+                    select([node.id]);
+                  }}
+                >
+                  <span class="list-main">{label(node)}</span>
+                  <span class="muted">{anims.map((a) => `${animationDef(a.type)?.label ?? a.type} ${a.duration}s`).join(', ')}</span>
+                </button>
               </li>
             ))}
           </ul>
-          <p class="muted small">Editing animations arrives with the new animation engine.</p>
         </section>
       )}
 
@@ -102,6 +115,9 @@ export function Inspector() {
             ))}
           </ul>
         </section>
+      )}
+      {!animated.length && <p class="muted small">Select an element, then add an animation from the Inspector.</p>}
+      </>
       )}
     </Panel>
   );

@@ -47,14 +47,16 @@ describe('v1 exported SVG', () => {
     expect(find(subtree, 'defs').attrs.id).toBeUndefined();
   });
 
-  it('recovers every animation with its duration and params, in order', () => {
+  it('recovers every animation with its duration, in order, with params in the current format', () => {
     const anims = (tag: string) => subtree.animations[find(subtree, tag).id];
     expect(anims('rect')?.map((a) => [a.type, a.duration, a.params])).toEqual([
       ['beating', 1.5, { amplitude: 1.2 }],
-      ['spin', 2, { direction: 1 }],
+      ['spin', 2, { direction: 'cw', easing: 'smooth' }],
     ]);
     expect(anims('circle')?.map((a) => [a.type, a.duration, a.params])).toEqual([['tremble', 0.8, { intensity: 4 }]]);
-    expect(anims('g')?.[0]).toMatchObject({ type: 'boiled', duration: 5, params: { intensity: 4, frequency: 0.02, speed: 5, to: 60 }, origin: 'v1' });
+    const boiled = anims('g')?.[0];
+    expect(boiled).toMatchObject({ type: 'boiled', duration: 5, params: { intensity: 4, frequency: 0.02, to: 60 } });
+    expect(boiled?.origin).toBeUndefined();
   });
 
   it('recovers named destinations, linked to their animation', () => {
@@ -76,7 +78,7 @@ describe('v1 offset-path', () => {
     expect(anim).toMatchObject({
       type: 'offset-path',
       duration: 4,
-      params: { speed: 2, direction: 1, rail: 'track', path: 'M 10,50 C 60,0 140,100 190,50' },
+      params: { direction: 'reverse', orient: true, path: 'M 10,50 C 60,0 140,100 190,50' },
     });
   });
 

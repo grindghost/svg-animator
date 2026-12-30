@@ -68,6 +68,24 @@ export function canvasQuad(id: NodeId): Point[] | null {
   return rectCorners(box).map((p) => ({ x: m.a * p.x + m.c * p.y + m.e, y: m.b * p.x + m.d * p.y + m.f }));
 }
 
+/**
+ * The element's bounds in its parent's user space: its geometry box through
+ * its own `transform`. Animation pivots are computed from it.
+ */
+export function parentSpaceBox(id: NodeId): Rect | null {
+  const el = graphics(id);
+  if (!el) return null;
+  let box: DOMRect;
+  try {
+    box = el.getBBox();
+  } catch {
+    return null;
+  }
+  if (!box.width && !box.height && !box.x && !box.y) return null;
+  const own = parseTransform(doc.element(id).attrs.transform);
+  return rectFromPoints(rectCorners(box).map((p) => ({ x: own.a * p.x + own.c * p.y + own.e, y: own.b * p.x + own.d * p.y + own.f })));
+}
+
 export function canvasBox(id: NodeId): Rect | null {
   const quad = canvasQuad(id);
   return quad ? rectFromPoints(quad) : null;

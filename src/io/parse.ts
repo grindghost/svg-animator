@@ -68,7 +68,13 @@ export function domToSubtree(rootEl: Element): ParseResult {
     }
     if (el.namespaceURI !== SVG_NS) return; // Inkscape/Sodipodi/HTML: editor data, not drawing
     if (DROPPED_ELEMENTS.has(name)) return note(`<${el.localName}>`);
-    if (el.hasAttribute(GENERATED_ATTR)) return;
+    if (el.hasAttribute(GENERATED_ATTR)) {
+      // Animation wrappers: keep what they wrap, drop the wrapper.
+      if (el.getAttribute(GENERATED_ATTR) === 'wrap') {
+        for (const child of Array.from(el.children)) visit(child, parent);
+      }
+      return;
+    }
     if (SMIL_ELEMENTS.has(name) && isDangerousSmil(el)) return note('unsafe animation');
 
     const attrs: Record<string, string> = {};

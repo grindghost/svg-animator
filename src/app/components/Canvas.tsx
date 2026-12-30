@@ -6,6 +6,7 @@ import { attachStage, viewport } from '@/canvas/stage';
 import { gesture, installCanvasInteraction, spaceHeld } from '@/canvas/interaction';
 import { importFiles, pickFiles } from '../actions';
 import { Overlay } from './Overlay';
+import { animatedSvg, playing } from '../animation';
 
 /** Styles of the isolated stage. The user's own CSS lives in the same shadow tree but can't reach the app. */
 const STAGE_CSS = `
@@ -13,6 +14,8 @@ const STAGE_CSS = `
   .artboard { position: absolute; transform-origin: 0 0; background: #fff;
     box-shadow: 0 1px 3px rgb(0 0 0 / .12), 0 12px 32px rgb(0 0 0 / .1); }
   .artboard > svg { display: block; width: 100% !important; height: 100% !important; overflow: hidden; }
+  .artboard.is-preview { pointer-events: none; }
+  .artboard.is-hidden { visibility: hidden; }
 `;
 
 /** Full-window drawing surface with zoom and pan. */
@@ -20,6 +23,7 @@ export function Canvas() {
   const canvasRef = useRef<HTMLElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const artboardRef = useRef<HTMLDivElement | null>(null);
+  const previewRef = useRef<HTMLDivElement | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [dragging, setDragging] = useState(false);
 
@@ -33,6 +37,12 @@ export function Canvas() {
     artboard.className = 'artboard';
     shadow.appendChild(artboard);
     artboardRef.current = artboard;
+    // Playback layer: the exported file itself, so what plays is what downloads.
+    const preview = document.createElement('div');
+    preview.className = 'artboard is-preview';
+    preview.style.display = 'none';
+    shadow.appendChild(preview);
+    previewRef.current = preview;
 
     // Opening a file fits it on screen.
     const renderer = new SvgRenderer(doc, artboard, (root) => {
@@ -56,18 +66,43 @@ export function Canvas() {
   // Place the artboard from the camera. Its aspect equals the viewBox's, so the SVG scale is exactly `zoom`.
   docVersion.value;
   const v = view.value;
+  const isPlaying = playing.value && !doc.isEmpty;
   useEffect(() => {
     const artboard = artboardRef.current;
-    if (!artboard) return;
+    const preview = previewRef.current;
+    if (!artboard || !preview) return;
     artboard.style.display = doc.isEmpty ? 'none' : 'block';
     const ab = artboardBox();
-    Object.assign(artboard.style, {
+    const box = {
       left: `${v.panX + ab.x * v.zoom}px`,
       top: `${v.panY + ab.y * v.zoom}px`,
       width: `${ab.width * v.zoom}px`,
       height: `${ab.height * v.zoom}px`,
-    });
+    };
+    Object.assign(artboard.style, box);
+    Object.assign(preview.style, box);
   });
+
+  // (Re)build the playback layer when playback starts or the document changes while playing.
+  const version = docVersion.value;
+  useEffect(() => {
+    const artboard = artboardRef.current;
+    const preview = previewRef.current;
+    if (!artboard || !preview) return;
+    if (!isPlaying) {
+      preview.style.display = 'none';
+      preview.replaceChildren();
+      artboard.classList.remove('is-hidden');
+      return;
+    }
+    // Measure on the editable drawing (kept laid out, just invisible).
+    const frame = requestAnimationFrame(() => {
+      preview.innerHTML = animatedSvg({ metadata: false });
+      preview.style.display = 'block';
+      artboard.classList.add('is-hidden');
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isPlaying, version]);
 
   const empty = doc.isEmpty;
   const panning = spaceHeld.value || activeTool.value === 'hand';
@@ -77,6 +112,13 @@ export function Canvas() {
       ref={canvasRef}
       class={`canvas${dragging ? ' is-dragging' : ''}${panning ? ' is-panning' : ''}${gesture.value === 'pan' ? ' is-grabbing' : ''}`}
       data-tool={activeTool.value}
+      onPointerDownCapture={(e) => {
+        // While playing, a click on the canvas just goes back to editing.
+        if (playing.value && e.button === 0 && !spaceHeld.value) {
+          e.stopPropagation();
+          playing.value = false;
+        }
+      }}
       onDragOver={(e) => {
         e.preventDefault();
         setDragging(true);
@@ -91,7 +133,7 @@ export function Canvas() {
       }}
     >
       <div ref={hostRef} class="stage" />
-      {!empty && <Overlay width={size.w} height={size.h} />}
+      {!empty && !isPlaying && <Overlay width={size.w} height={size.h} />}
       {empty && (
         <div class="empty-state">
           <button class="dropzone" onClick={pickFiles}>

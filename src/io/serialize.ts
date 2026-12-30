@@ -14,10 +14,15 @@ export interface SerializeOptions {
   /** Indent for readability. Default false (compact). */
   pretty?: boolean;
   /**
-   * Extra markup to place inside an animated element (SMIL, phase 4).
-   * Receives the element's animations and its export id.
+   * Generated markup for an animated element: wrappers around it, SMIL
+   * inside it, and defs (filters) collected into one generated <defs>.
+   * `uid` gives ids that don't clash with the document.
    */
-  renderAnimations?: (node: ElementNode, animations: readonly AnimationSpec[]) => string;
+  renderAnimations?: (
+    node: ElementNode,
+    animations: readonly AnimationSpec[],
+    uid: () => string,
+  ) => { before: string; after: string; inside: string; defs: string[] };
 }
 
 const escapeAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
@@ -34,6 +39,18 @@ export function serializeDocument(doc: SvgDocument, options: SerializeOptions = 
   const idOf = (node: ElementNode) => exportIds.get(node.id) ?? node.attrs.id;
 
   const usesXlink = [...doc.walk()].some((n) => n.kind === 'element' && Object.keys(n.attrs).some((k) => k.startsWith('xlink:')));
+
+  const taken = idsIn(doc.walk());
+  for (const id of exportIds.values()) taken.add(id);
+  let fx = 0;
+  const uid = () => {
+    let id: string;
+    do id = `sa-fx-${++fx}`;
+    while (taken.has(id));
+    taken.add(id);
+    return id;
+  };
+  const generatedDefs: string[] = [];
 
   const nl = pretty ? '\n' : '';
   const indent = (depth: number) => (pretty ? '  '.repeat(depth) : '');
@@ -57,7 +74,11 @@ export function serializeDocument(doc: SvgDocument, options: SerializeOptions = 
     const parts: string[] = [];
     if (id === root.id && metadata) parts.push(indent(depth + 1) + metadataElement(doc, idOf, clipboard));
     const anims = doc.animationsOf(id);
-    if (anims.length && renderAnimations) parts.push(indent(depth + 1) + renderAnimations(node, anims));
+    const generated = anims.length && renderAnimations && id !== root.id ? renderAnimations(node, anims, uid) : null;
+    if (generated) {
+      generatedDefs.push(...generated.defs);
+      if (generated.inside) parts.push(indent(depth + 1) + generated.inside);
+    }
 
     const hasText = node.children.some((c) => doc.get(c).kind === 'text');
     for (const child of node.children) {
@@ -65,9 +86,17 @@ export function serializeDocument(doc: SvgDocument, options: SerializeOptions = 
       parts.push(hasText ? text : indent(depth + 1) + text);
     }
 
-    if (!parts.length) return `<${node.tag}${attrText}/>`;
-    const inner = hasText ? parts.join('') : nl + parts.join(nl) + nl + indent(depth);
-    return `<${node.tag}${attrText}>${inner}</${node.tag}>`;
+    if (id === root.id && generatedDefs.length) {
+      parts.push(indent(depth + 1) + `<defs data-sa-generated="">${generatedDefs.join('')}</defs>`);
+    }
+
+    let markup: string;
+    if (!parts.length) markup = `<${node.tag}${attrText}/>`;
+    else {
+      const inner = hasText ? parts.join('') : nl + parts.join(nl) + nl + indent(depth);
+      markup = `<${node.tag}${attrText}>${inner}</${node.tag}>`;
+    }
+    return generated ? generated.before + markup + generated.after : markup;
   };
 
   return write(root.id, 0) + (pretty ? '\n' : '');

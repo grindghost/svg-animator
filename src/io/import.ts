@@ -3,6 +3,7 @@
  * v1 exported SVG and v1 `.svganim` projects.
  */
 import type { AnimationSpec, NamedDestination, NodeId, Subtree } from '@/core/model';
+import { normalizeAnimation } from '@/anim/catalog';
 import { GENERATED_ID, readV2Metadata, tryJson, type V2Metadata } from './format';
 import { referencedIds } from './ids';
 import { domToSubtree, parseSvgDocument, SvgParseError } from './parse';
@@ -81,7 +82,7 @@ export function importText(text: string, fileName = ''): ImportResult {
       lost += specs.length;
       continue;
     }
-    subtree.animations[nodeId] = specs.map((s) => ({ ...s, params: { ...s.params } }));
+    subtree.animations[nodeId] = specs.map((s) => normalizeAnimation({ ...s, params: { ...s.params } }));
   }
   if (lost) warnings.push(`${lost} animation${lost > 1 ? 's' : ''} pointed to missing elements and were skipped`);
 
