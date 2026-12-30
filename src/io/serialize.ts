@@ -20,6 +20,8 @@ export interface SerializeOptions {
    */
   /** Markup added to the generated <defs> (embedded fonts). */
   extraDefs?: string[];
+  /** Animations to render for an element instead of the document's (previews). */
+  animationsOf?: (id: NodeId) => readonly AnimationSpec[];
   renderAnimations?: (
     node: ElementNode,
     animations: readonly AnimationSpec[],
@@ -33,7 +35,7 @@ const escapeText = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 export function serializeDocument(doc: SvgDocument, options: SerializeOptions = {}): string {
   const root = doc.root;
   if (!root) throw new Error('Nothing to export');
-  const { metadata = true, pretty = false, renderAnimations, clipboard = false, extraDefs = [] } = options;
+  const { metadata = true, pretty = false, renderAnimations, clipboard = false, extraDefs = [], animationsOf = (id: NodeId) => doc.animationsOf(id) } = options;
 
   // Elements that need an id in the file: animated ones and destinations.
   const needsId = new Set<NodeId>([...doc.animatedNodes(), ...doc.destinations.map((d) => d.nodeId)]);
@@ -75,7 +77,7 @@ export function serializeDocument(doc: SvgDocument, options: SerializeOptions = 
 
     const parts: string[] = [];
     if (id === root.id && metadata) parts.push(indent(depth + 1) + metadataElement(doc, idOf, clipboard));
-    const anims = doc.animationsOf(id);
+    const anims = animationsOf(id);
     const generated = anims.length && renderAnimations && id !== root.id ? renderAnimations(node, anims, uid) : null;
     if (generated) {
       generatedDefs.push(...generated.defs);

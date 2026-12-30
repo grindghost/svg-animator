@@ -11,6 +11,7 @@ import { zoomActual, zoomFit } from './ZoomControls';
 import { AlignButtons, ORDER_KEYS, PathfinderButtons } from './ArrangeButtons';
 import { artboardEditing, fitArtboardToContent } from '@/canvas/artboard';
 import { clearSelection, keyObject } from '@/state/selection';
+import { copiedAnimations, copyAnimations, openAnimationPicker, pasteAnimations } from '../animation';
 import { canReleaseClip, clipBlocker, makeClippingMask, releaseClippingMask } from '../clip';
 
 type Entry = { label: string; keys?: string; run: () => void; disabled?: boolean; danger?: boolean } | 'separator' | 'align' | 'pathfinder';
@@ -35,6 +36,8 @@ function entries(count: number): Entry[] {
     { label: 'Paste', keys: 'mod+v', run: () => void menuPaste() },
     { label: 'Duplicate', keys: 'mod+d', run: duplicateSelection },
     'separator',
+    ...animationEntries(),
+    'separator',
     order('front'),
     order('forward'),
     order('backward'),
@@ -54,6 +57,23 @@ function entries(count: number): Entry[] {
     { label: 'Zoom to selection', keys: 'shift+2', run: zoomToSelection },
     'separator',
     { label: 'Delete', keys: 'delete', run: deleteSelection, danger: true },
+  ];
+}
+
+/** Animation comes first after the clipboard: it is what the app is for. */
+function animationEntries(): Entry[] {
+  const ids = selection.value.filter((id) => doc.has(id));
+  const single = ids.length === 1 ? ids[0]! : null;
+  const own = single ? doc.animationsOf(single).length : 0;
+  const copied = copiedAnimations.value?.length ?? 0;
+  return [
+    { label: ids.length > 1 ? `Animate ${ids.length} elements…` : 'Add animation…', run: openAnimationPicker },
+    { label: 'Copy animations', run: () => single && copyAnimations(single), disabled: !own },
+    {
+      label: copied > 1 ? `Paste ${copied} animations` : 'Paste animations',
+      run: () => pasteAnimations(ids),
+      disabled: !copied,
+    },
   ];
 }
 

@@ -1,9 +1,10 @@
 import type { ComponentChildren } from 'preact';
-import type { ElementNode } from '@/core/model';
+import type { ElementNode, NodeId } from '@/core/model';
 import { doc, docVersion, togglePanel } from '@/state/editor';
 import { selection } from '@/state/selection';
 import { AlignButtons, OrderButtons, PathfinderButtons } from './ArrangeButtons';
 import { AnimationSection } from './AnimationEditor';
+import { inspectorTab, stopPreview } from '../animation';
 import { CodeSection } from './CodeSection';
 import { EffectsSection, FillSection, StrokeSection } from './Appearance';
 import { keyObject, scope, select } from '@/state/selection';
@@ -50,6 +51,36 @@ export function label(node: ElementNode): string {
     if (text) return `“${text.slice(0, 24)}”`;
   }
   return node.tag;
+}
+
+/** Design (shape and style) or Animate: animation is the app's purpose, so it gets a tab of its own. */
+function InspectorTabs({ ids }: { ids: readonly NodeId[] }) {
+  const count = ids.reduce((n, id) => n + doc.animationsOf(id).length, 0);
+  const tab = inspectorTab.value;
+  const tabs = [
+    { value: 'design', label: 'Design' },
+    { value: 'animate', label: 'Animate' },
+  ] as const;
+  return (
+    <div class="insp-tabs" role="tablist" aria-label="Inspector">
+      {tabs.map((t) => (
+        <button
+          key={t.value}
+          role="tab"
+          aria-selected={tab === t.value}
+          class={`insp-tab${tab === t.value ? ' is-on' : ''}${t.value === 'animate' ? ' is-animate' : ''}`}
+          onClick={() => {
+            stopPreview();
+            inspectorTab.value = t.value;
+          }}
+        >
+          {t.value === 'animate' && <Icon name="play" size={12} />}
+          {t.label}
+          {t.value === 'animate' && count > 0 && <span class="insp-tab-count">{count}</span>}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 function SelectionHeader({ nodes }: { nodes: ElementNode[] }) {
@@ -129,61 +160,67 @@ export function Inspector() {
     return (
       <Panel side="right" title="Selection">
         <SelectionHeader nodes={selected} />
-        <TransformSection ids={ids} />
-        <Section title="Arrange" class="insp-arrange">
-          <div class="arrange-row">
-            <span class="fld-label">Align</span>
-            <AlignButtons count={selected.length} />
-          </div>
-          <div class="arrange-row">
-            <span class="fld-label">Order</span>
-            <OrderButtons count={selected.length} />
-          </div>
-          {selected.length >= 2 && (
-            <div class="arrange-row">
-              <span class="fld-label">Combine</span>
-              <PathfinderButtons />
-            </div>
-          )}
-          {selected.length >= 2 && (
-            <p class="fld-help">
-              {keyObject.value
-                ? 'Aligning to the master (thick outline). Click it again to align to the artboard.'
-                : 'Click a selected element again to make it the master: the others align to it.'}
-            </p>
-          )}
-        </Section>
-        {clipped && (
-          <Section title="Clipping mask">
-            <p class="fld-help">
-              {clipShapes
-                ? 'This shape is a clip: only what lies inside it shows. Move, resize or animate it to change what shows.'
-                : 'Only what lies inside the clip shape (dashed) shows. Select the clip shape in the layers to edit it.'}
-            </p>
-            <div class="button-row">
-              {!clipShapes && selected.length === 1 && (
-                <button class="btn small btn-outline" onClick={() => select(clipShapesOf(doc, ids[0]!).slice(0, 1))}>
-                  Edit clip shape
-                </button>
-              )}
-              <button class="btn small btn-outline" title={`Release clipping mask (${kbd('mod+alt+7')})`} onClick={releaseClippingMask}>
-                Release
-              </button>
-            </div>
-          </Section>
-        )}
-        {isTextBox ? (
-          <>
-            <TextSection id={ids[0]!} />
-            <ParagraphSection id={ids[0]!} />
-            <ListSection id={ids[0]!} />
-          </>
+        <InspectorTabs ids={ids} />
+        {inspectorTab.value === 'animate' ? (
+          <AnimationSection key={ids.join(',')} ids={ids} />
         ) : (
-          !clipShapes && <FillSection ids={ids} />
+          <>
+            <TransformSection ids={ids} />
+            <Section title="Arrange" class="insp-arrange">
+              <div class="arrange-row">
+                <span class="fld-label">Align</span>
+                <AlignButtons count={selected.length} />
+              </div>
+              <div class="arrange-row">
+                <span class="fld-label">Order</span>
+                <OrderButtons count={selected.length} />
+              </div>
+              {selected.length >= 2 && (
+                <div class="arrange-row">
+                  <span class="fld-label">Combine</span>
+                  <PathfinderButtons />
+                </div>
+              )}
+              {selected.length >= 2 && (
+                <p class="fld-help">
+                  {keyObject.value
+                    ? 'Aligning to the master (thick outline). Click it again to align to the artboard.'
+                    : 'Click a selected element again to make it the master: the others align to it.'}
+                </p>
+              )}
+            </Section>
+            {clipped && (
+              <Section title="Clipping mask">
+                <p class="fld-help">
+                  {clipShapes
+                    ? 'This shape is a clip: only what lies inside it shows. Move, resize or animate it to change what shows.'
+                    : 'Only what lies inside the clip shape (dashed) shows. Select the clip shape in the layers to edit it.'}
+                </p>
+                <div class="button-row">
+                  {!clipShapes && selected.length === 1 && (
+                    <button class="btn small btn-outline" onClick={() => select(clipShapesOf(doc, ids[0]!).slice(0, 1))}>
+                      Edit clip shape
+                    </button>
+                  )}
+                  <button class="btn small btn-outline" title={`Release clipping mask (${kbd('mod+alt+7')})`} onClick={releaseClippingMask}>
+                    Release
+                  </button>
+                </div>
+              </Section>
+            )}
+            {isTextBox ? (
+              <>
+                <TextSection id={ids[0]!} />
+                <ParagraphSection id={ids[0]!} />
+                <ListSection id={ids[0]!} />
+              </>
+            ) : (
+              !clipShapes && <FillSection ids={ids} />
+            )}
+            {!clipShapes && <StrokeSection ids={ids} />}
+            {!clipShapes && <EffectsSection ids={ids} />}
+          </>
         )}
-        {!clipShapes && <StrokeSection ids={ids} />}
-        {!clipShapes && <EffectsSection ids={ids} />}
-        <AnimationSection ids={ids} />
         <CodeSection ids={ids} />
       </Panel>
     );
@@ -220,6 +257,7 @@ export function Inspector() {
                     const parent = node.parent;
                     scope.value = parent && parent !== doc.rootId ? parent : null;
                     select([node.id]);
+                    inspectorTab.value = 'animate';
                   }}
                 >
                   <span class="list-icon" aria-hidden="true">

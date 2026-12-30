@@ -5,7 +5,7 @@ import { animationDef, ANIMATIONS, GROUPS, usesAnchor, withDefaults, type Animat
 import { ANCHOR_POINTS, anchorOf, editingAnimation, setAnchor } from '@/canvas/anchor';
 import type { AnimationSpec, NodeId } from '@/core/model';
 import { doc, history } from '@/state/editor';
-import { addAnimation, moveAnimation, playing, removeAnimation, togglePlay, updateAnimation } from '../animation';
+import { addAnimation, moveAnimation, pickerRequest, playing, previewAnimation, removeAnimation, startPreview, stopPreview, togglePlay, updateAnimation } from '../animation';
 
 const REPEATS: [number, string][] = [[0, 'Forever'], [1, 'Once'], [2, '2 times'], [3, '3 times'], [5, '5 times'], [10, '10 times']];
 
@@ -167,21 +167,41 @@ function AnimationCard({ nodeId, spec, index, count, open, toggle }: { nodeId: N
   );
 }
 
-/** "+ Add animation" button that opens a picker of every animation, by group. */
-function AddAnimation({ ids, onAdded }: { ids: readonly NodeId[]; onAdded: (animationId: string) => void }) {
-  const [open, setOpen] = useState(false);
+/** "+ Add animation" button that opens a picker of every animation, by group. Hovering one plays it on the selection. */
+function AddAnimation({ ids, onAdded, startOpen = false }: { ids: readonly NodeId[]; onAdded: (animationId: string) => void; startOpen?: boolean }) {
+  const [open, setOpen] = useState(startOpen);
   const ref = useRef<HTMLDivElement>(null);
+  // Opened on its own (nothing animated yet): leave the keyboard to the canvas.
+  const quiet = useRef(startOpen);
+  // The context menu's "Add animation…" opens the picker.
+  const request = pickerRequest.value;
   useEffect(() => {
-    if (!open) return;
-    ref.current?.querySelector<HTMLButtonElement>('.anim-pick')?.focus();
+    if (!request) return;
+    pickerRequest.value = false;
+    setOpen(true);
+  }, [request]);
+  useEffect(() => {
+    if (!open) {
+      stopPreview();
+      return;
+    }
+    if (quiet.current) quiet.current = false;
+    else {
+      ref.current?.scrollIntoView({ block: 'nearest' });
+      ref.current?.querySelector<HTMLButtonElement>('.anim-pick')?.focus({ preventScroll: true });
+    }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      // Only while the picker has focus: otherwise Escape keeps its canvas meaning.
+      if (e.key === 'Escape' && ref.current?.contains(document.activeElement)) {
         e.stopPropagation();
         setOpen(false);
       }
     };
     window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      stopPreview();
+    };
   }, [open]);
 
   const add = (type: string) => {
@@ -199,13 +219,20 @@ function AddAnimation({ ids, onAdded }: { ids: readonly NodeId[]; onAdded: (anim
         <span aria-hidden="true">{open ? '×' : '+'}</span> {open ? 'Close' : ids.length > 1 ? `Add animation to ${ids.length} elements` : 'Add animation'}
       </button>
       {open && (
-        <div class="anim-picker" role="menu" aria-label="Animations">
+        <div class="anim-picker" role="menu" aria-label="Animations" onMouseLeave={stopPreview}>
+          <p class="anim-picker-hint">Hover an animation to try it on the canvas. Click to add it.</p>
           {GROUPS.map((g) => (
             <div key={g} class="anim-picker-group">
               <span class="anim-group-title">{g}</span>
               <div class="anim-picker-grid">
                 {ANIMATIONS.filter((a) => a.group === g).map((a) => (
-                  <button key={a.type} role="menuitem" class="anim-pick" onClick={() => add(a.type)}>
+                  <button
+                    key={a.type}
+                    role="menuitem"
+                    class={`anim-pick${previewAnimation.value?.spec.type === a.type ? ' is-trying' : ''}`}
+                    onMouseEnter={() => startPreview(ids, a.type)}
+                    onClick={() => add(a.type)}
+                  >
                     {a.label}
                   </button>
                 ))}
@@ -265,7 +292,7 @@ export function AnimationSection({ ids }: { ids: readonly NodeId[] }) {
           ))}
         </div>
       )}
-      <AddAnimation ids={ids} onAdded={setOpenId} />
+      <AddAnimation key={`${id}:${anims.length === 0}`} ids={ids} onAdded={setOpenId} startOpen={anims.length === 0} />
       {anims.length > 1 && <p class="fld-help">Animations stack: the first one wraps the others.</p>}
     </Section>
   );

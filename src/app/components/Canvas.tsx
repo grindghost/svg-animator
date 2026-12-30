@@ -9,7 +9,7 @@ import { importFiles, newDocument, pickFiles } from '../actions';
 import { TextEditor } from './TextEditor';
 import { artboardEditing } from '@/canvas/artboard';
 import { Overlay } from './Overlay';
-import { animatedSvg, hasAnimations, playing, togglePlay } from '../animation';
+import { hasAnimations, playbackSvg, playing, previewAnimation, togglePlay } from '../animation';
 
 /** Styles of the isolated stage. The user's own CSS lives in the same shadow tree but can't reach the app. */
 const STAGE_CSS = `
@@ -79,7 +79,8 @@ export function Canvas() {
   // Place the artboard from the camera. Its aspect equals the viewBox's, so the SVG scale is exactly `zoom`.
   docVersion.value;
   const v = view.value;
-  const isPlaying = playing.value && !doc.isEmpty;
+  const tried = previewAnimation.value;
+  const isPlaying = (playing.value || !!tried) && !doc.isEmpty;
   useEffect(() => {
     const artboard = artboardRef.current;
     const preview = previewRef.current;
@@ -110,12 +111,12 @@ export function Canvas() {
     }
     // Measure on the editable drawing (kept laid out, just invisible).
     const frame = requestAnimationFrame(() => {
-      preview.innerHTML = animatedSvg({ metadata: false });
+      preview.innerHTML = playbackSvg();
       preview.style.display = 'block';
       artboard.classList.add('is-hidden');
     });
     return () => cancelAnimationFrame(frame);
-  }, [isPlaying, version]);
+  }, [isPlaying, version, tried]);
 
   const empty = doc.isEmpty;
   // Resize and rotation keep their cursor (turning with the rotation) wherever the pointer goes.
