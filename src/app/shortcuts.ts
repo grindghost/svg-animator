@@ -1,4 +1,5 @@
 import { activeTool, history, panelsVisible, TOOLS } from '@/state/editor';
+import { exportSvg, pickFiles } from './actions';
 
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -21,6 +22,16 @@ export function installShortcuts(): () => void {
     if (mod && key === 'y') {
       e.preventDefault();
       history.redo();
+      return;
+    }
+    if (mod && key === 'o') {
+      e.preventDefault();
+      pickFiles();
+      return;
+    }
+    if (mod && (key === 's' || key === 'e')) {
+      e.preventDefault();
+      exportSvg();
       return;
     }
     if (mod && key === '\\') {

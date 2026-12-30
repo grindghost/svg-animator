@@ -1,4 +1,5 @@
-import { history, historyState, inspectorOpen, layersOpen } from '@/state/editor';
+import { dirty, doc, docVersion, fileName, history, historyState, inspectorOpen, layersOpen, togglePanel } from '@/state/editor';
+import { closeDocument, exportSvg, pickFiles } from '../actions';
 import { Icon } from './Icon';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -6,6 +7,8 @@ const MOD = isMac ? '⌘' : 'Ctrl+';
 
 export function TopBar() {
   const { canUndo, canRedo, undoLabel, redoLabel } = historyState.value;
+  docVersion.value;
+  const hasDoc = !doc.isEmpty;
 
   return (
     <header class="topbar floating">
@@ -14,6 +17,15 @@ export function TopBar() {
           SVG Animator
         </a>
         <span class="badge">v2 preview</span>
+        {hasDoc && (
+          <span class="file">
+            <span class="file-name">{fileName.value ?? 'Untitled'}</span>
+            {dirty.value && <span class="file-dirty" title="Changes since last export" />}
+            <button class="icon-btn small" title="Close document" onClick={closeDocument}>
+              ×
+            </button>
+          </span>
+        )}
       </div>
 
       <div class="topbar-group">
@@ -21,7 +33,7 @@ export function TopBar() {
           class="icon-btn"
           aria-pressed={layersOpen.value}
           title="Layers"
-          onClick={() => (layersOpen.value = !layersOpen.value)}
+          onClick={() => togglePanel('layers')}
         >
           <Icon name="layers" />
         </button>
@@ -29,7 +41,7 @@ export function TopBar() {
           class="icon-btn"
           aria-pressed={inspectorOpen.value}
           title="Inspector"
-          onClick={() => (inspectorOpen.value = !inspectorOpen.value)}
+          onClick={() => togglePanel('inspector')}
         >
           <Icon name="sliders" />
         </button>
@@ -51,10 +63,10 @@ export function TopBar() {
           <Icon name="redo" />
         </button>
         <span class="divider" />
-        <button class="btn" disabled title="Import arrives in phase 1">
+        <button class="btn" title={`Open or add SVG files (${MOD}O)`} onClick={pickFiles}>
           <Icon name="upload" /> Import
         </button>
-        <button class="btn btn-primary" disabled title="Export arrives in phase 1">
+        <button class="btn btn-primary" disabled={!hasDoc} title={`Download the SVG (${MOD}S)`} onClick={exportSvg}>
           <Icon name="download" /> Export
         </button>
       </div>

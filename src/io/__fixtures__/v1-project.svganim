@@ -1,0 +1,82 @@
+{
+  "metadata": {
+    "version": "1.0",
+    "exportDate": "2026-12-30T04:31:55.510Z",
+    "animations": {
+      "box": {
+        "none-47hqomn9z": {
+          "type": "beating",
+          "speed": "1.5",
+          "animationName": "none-sc3t4sk5y",
+          "params": {
+            "amplitude": 1.2
+          }
+        },
+        "none-4zc4g8muh": {
+          "type": "spin",
+          "speed": "2",
+          "animationName": "none-lplk4l0yx",
+          "params": {
+            "direction": 1
+          }
+        }
+      },
+      "id-p0sz00ref": {
+        "none-230rkr6k1": {
+          "type": "tremble",
+          "speed": "0.8",
+          "animationName": "none-qqk19q57q",
+          "params": {
+            "intensity": 4
+          }
+        }
+      },
+      "grp": {
+        "none-wxkc8l9f1": {
+          "type": "boiled",
+          "speed": "5",
+          "animationName": "none-gzbj9sn5b",
+          "params": {
+            "intensity": 4,
+            "frequency": 0.02,
+            "speed": 5,
+            "to": 60
+          }
+        }
+      }
+    },
+    "namedDestinations": {
+      "destinations": {
+        "box": {
+          "id": "none-02oqt7d33",
+          "elementId": "box",
+          "name": "box (beating)",
+          "animationType": "beating",
+          "animationElementId": "box",
+          "specificAnimationId": "none-47hqomn9z",
+          "createdAt": "2026-12-30T04:31:55.492Z"
+        },
+        "id-p0sz00ref": {
+          "id": "none-p7z1ci4mq",
+          "elementId": "id-p0sz00ref",
+          "name": "id-p0sz00ref (tremble)",
+          "animationType": "tremble",
+          "animationElementId": "id-p0sz00ref",
+          "specificAnimationId": "none-230rkr6k1",
+          "createdAt": "2026-12-30T04:31:55.507Z"
+        },
+        "grp": {
+          "id": "none-qawofz2dw",
+          "elementId": "grp",
+          "name": "grp (boiled)",
+          "animationType": "boiled",
+          "animationElementId": "grp",
+          "specificAnimationId": "none-wxkc8l9f1",
+          "createdAt": "2026-12-30T04:31:55.509Z"
+        }
+      }
+    },
+    "svgBackup": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 200 100\" width=\"200\" height=\"100\"><defs><linearGradient id=\"grad\"><stop offset=\"0\" stop-color=\"#f00\"/><stop offset=\"1\" stop-color=\"#00f\"/></linearGradient></defs><rect id=\"box\" x=\"10\" y=\"10\" width=\"40\" height=\"40\" fill=\"url(#grad)\"/><circle cx=\"120\" cy=\"50\" r=\"20\" fill=\"#0a0\"/><g id=\"grp\"><path d=\"M150 80 L190 80\" stroke=\"#000\"/></g></svg>"
+  },
+  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 200 100\" width=\"200\" height=\"100\" id=\"id-b0bvz3ggb\"><metadata>{\"version\":\"1.0\",\"animations\":{\"animations\":{\"box\":{\"none-47hqomn9z\":{\"type\":\"beating\",\"speed\":\"1.5\",\"animationName\":\"none-sc3t4sk5y\",\"params\":{\"amplitude\":1.2}},\"none-4zc4g8muh\":{\"type\":\"spin\",\"speed\":\"2\",\"animationName\":\"none-lplk4l0yx\",\"params\":{\"direction\":1}}},\"id-p0sz00ref\":{\"none-230rkr6k1\":{\"type\":\"tremble\",\"speed\":\"0.8\",\"animationName\":\"none-qqk19q57q\",\"params\":{\"intensity\":4}}},\"grp\":{\"none-wxkc8l9f1\":{\"type\":\"boiled\",\"speed\":\"5\",\"animationName\":\"none-gzbj9sn5b\",\"params\":{\"intensity\":4,\"frequency\":0.02,\"speed\":5,\"to\":60}}}},\"namedDestinations\":{\"destinations\":{\"box\":{\"id\":\"none-02oqt7d33\",\"elementId\":\"box\",\"name\":\"box (beating)\",\"animationType\":\"beating\",\"animationElementId\":\"box\",\"specificAnimationId\":\"none-47hqomn9z\",\"createdAt\":\"2026-12-30T04:31:55.492Z\"},\"id-p0sz00ref\":{\"id\":\"none-p7z1ci4mq\",\"elementId\":\"id-p0sz00ref\",\"name\":\"id-p0sz00ref (tremble)\",\"animationType\":\"tremble\",\"animationElementId\":\"id-p0sz00ref\",\"specificAnimationId\":\"none-230rkr6k1\",\"createdAt\":\"2026-12-30T04:31:55.507Z\"},\"grp\":{\"id\":\"none-qawofz2dw\",\"elementId\":\"grp\",\"name\":\"grp (boiled)\",\"animationType\":\"boiled\",\"animationElementId\":\"grp\",\"specificAnimationId\":\"none-wxkc8l9f1\",\"createdAt\":\"2026-12-30T04:31:55.509Z\"}}}}}</metadata><defs id=\"id-fbmnpw5v0\"><linearGradient id=\"grad\"><stop offset=\"0\" stop-color=\"#f00\" id=\"id-vw3rszceu\"></stop><stop offset=\"1\" stop-color=\"#00f\" id=\"id-ilrn1i5j6\"></stop></linearGradient><filter id=\"boilEffect-ya79x6txi\" x=\"-50%\" y=\"-50%\" width=\"200%\" height=\"200%\"><feTurbulence type=\"turbulence\" baseFrequency=\"0.02\" numOctaves=\"1\" result=\"turbulence\"><animate attributeName=\"seed\" from=\"1\" to=\"60\" dur=\"5s\" repeatCount=\"indefinite\"></animate></feTurbulence><feDisplacementMap in=\"SourceGraphic\" in2=\"turbulence\" scale=\"4\" xChannelSelector=\"R\" yChannelSelector=\"G\"></feDisplacementMap></filter></defs><g class=\"anim-wrapper\" style=\"animation: 1.5s linear 0s infinite normal forwards running none-sc3t4sk5y; transform-origin: 30px 30px;\"><g class=\"anim-wrapper\" style=\"animation: 2s linear 0s infinite normal forwards running none-lplk4l0yx; transform-origin: 30px 30px;\"><rect id=\"box\" x=\"10\" y=\"10\" width=\"40\" height=\"40\" fill=\"url(#grad)\"></rect></g></g><g class=\"anim-wrapper\" style=\"animation: 0.8s linear 0s infinite normal forwards running none-qqk19q57q; transform-origin: 120px 50px;\"><circle cx=\"120\" cy=\"50\" r=\"20\" fill=\"#0a0\" id=\"id-p0sz00ref\"></circle></g><g class=\"anim-wrapper application-animation-class boiled-animation-class\" data-boiled-filter-id=\"boilEffect-ya79x6txi\" filter=\"url(#boilEffect-ya79x6txi)\" style=\"transform-origin: 170px 80px;\"><g id=\"grp\"><path d=\"M150 80 L190 80\" stroke=\"#000\" id=\"id-tpr9g8l8y\"></path></g></g><style id=\"none-sc3t4sk5y\" data-anikit=\"\"> @keyframes none-sc3t4sk5y { 0% { animation-timing-function: cubic-bezier(0.1028,0.2484,0.1372,0.849); transform: scale(1); } 34% { animation-timing-function: cubic-bezier(0.7116,0.2095,0.8159,0.6876); transform: scale(1.2); } 68% { animation-timing-function: cubic-bezier(0.1475,0.2888,0.294,0.883); transform: scale(1.04); } 84% { animation-timing-function: cubic-bezier(0.8176,0.2193,0.867,0.6889); transform: scale(1.02); } 100% { transform: scale(1); } } </style><style id=\"none-lplk4l0yx\" data-anikit=\"\"> @keyframes none-lplk4l0yx { 0% { animation-timing-function: cubic-bezier(0.5856,0.0703,0.4143,0.9297); transform: rotate(0deg); } 100% { transform: rotate(360deg); } } </style><style id=\"none-qqk19q57q\" data-anikit=\"\"> @keyframes none-qqk19q57q { 0% { transform: translate(0px,0px) rotate(0deg) scale(1); } 3.33333% { transform: translate(-0.75692px,5.8194px) rotate(0deg) scale(1); } 6.66667% { transform: translate(-3.37184px,-5.30096px) rotate(0deg) scale(1); } 10% { transform: translate(2.71884px,4.01688px) rotate(0deg) scale(1); } 13.33333% { transform: translate(-2.0224px,3.34464px) rotate(0deg) scale(1); } 16.66667% { transform: translate(5.25472px,-2.05604px) rotate(0deg) scale(1); } 20% { transform: translate(-4.84736px,5.96772px) rotate(0deg) scale(1); } 23.33333% { transform: translate(4.3626px,-0.85036px) rotate(0deg) scale(1); } 26.66667% { transform: translate(-5.99664px,2.24636px) rotate(0deg) scale(1); } 30% { transform: translate(5.92344px,4.84912px) rotate(0deg) scale(1); } 33.33333% { transform: translate(-5.75556px,-4.608px) rotate(0deg) scale(1); } 36.66667% { transform: translate(5.43656px,5.3934px) rotate(0deg) scale(1); } 40% { transform: translate(-5.71336px,1.2364px) rotate(0deg) scale(1); } 43.33333% { transform: translate(5.89888px,-5.99556px) rotate(0deg) scale(1); } 46.66667% { transform: translate(-3.69608px,5.7664px) rotate(0deg) scale(1); } 50% { transform: translate(4.2628px,-3.01224px) rotate(0deg) scale(1); } 53.33333% { transform: translate(-4.7614px,-4.29936px) rotate(0deg) scale(1); } 56.66667% { transform: translate(1.15312px,3.17348px) rotate(0deg) scale(1); } 60% { transform: translate(-1.88668px,-5.71156px) rotate(0deg) scale(1); } 63.33333% { transform: translate(2.59012px,-0.3918px) rotate(0deg) scale(1); } 66.66667% { transform: translate(1.64024px,-1.05168px) rotate(0deg) scale(1); } 70% { transform: translate(-0.89908px,-5.4732px) rotate(0deg) scale(1); } 73.33333% { transform: translate(0.14352px,3.71724px) rotate(0deg) scale(1); } 76.66667% { transform: translate(-4.07748px,-4.73592px) rotate(0deg) scale(1); } 80% { transform: translate(3.4896px,-2.41976px) rotate(0deg) scale(1); } 83.33333% { transform: translate(-2.84604px,5.9144px) rotate(0deg) scale(1); } 86.66667% { transform: translate(5.62936px,-5.98428px) rotate(0deg) scale(1); } 90% { transform: translate(-5.32248px,1.87828px) rotate(0deg) scale(1); } 93.33333% { transform: translate(4.93056px,5.06952px) rotate(0deg) scale(1); } 96.66667% { transform: translate(-5.959px,-4.15468px) rotate(0deg) scale(1); } 100% { transform: translate(0,0) rotate(0) scale(1); } } </style></svg>"
+}
