@@ -2,6 +2,31 @@
 
 An SVG Animation Lab for designers and developers.
 
+## v2 (in progress)
+
+The editor is being rewritten. The v1 site (landing pages and the current
+editor) lives in `public/` and is copied as-is into the build, so it keeps
+working at the same URLs. The v2 editor is served at `/editor-v2.html`
+until it reaches parity with v1.
+
+```bash
+npm install
+npm run dev      # dev server, v2 editor at http://localhost:5173/editor-v2.html
+npm test         # unit tests (Vitest)
+npm run build    # type-check + production build into dist/
+```
+
+Layout:
+
+- `public/` — v1 static site, untouched by the build
+- `src/core/` — framework-free editor core (document model, commands, history)
+- `src/state/` — app state (Preact signals)
+- `src/app/` — UI (Preact components, shortcuts)
+- `src/styles/` — editor styles
+
+Principles: nothing leaves the browser, exported SVGs contain no JavaScript
+(animations are SMIL), and every document change is an undoable command.
+
 ## New Features
 
 ### 🌙 Dark Mode Support
