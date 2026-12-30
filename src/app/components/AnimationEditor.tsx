@@ -1,7 +1,8 @@
 /** Inspector section: the animations of the selected element, with their settings. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Section, SegmentedField, SelectField, SliderField, ToggleField } from './Fields';
-import { animationDef, ANIMATIONS, GROUPS, withDefaults, type AnimationDef, type ParamDef } from '@/anim/catalog';
+import { animationDef, ANIMATIONS, GROUPS, usesAnchor, withDefaults, type AnimationDef, type ParamDef } from '@/anim/catalog';
+import { ANCHOR_POINTS, anchorOf, editingAnimation, setAnchor } from '@/canvas/anchor';
 import type { AnimationSpec, NodeId } from '@/core/model';
 import { doc, history } from '@/state/editor';
 import { addAnimation, moveAnimation, playing, removeAnimation, togglePlay, updateAnimation } from '../animation';
@@ -55,6 +56,44 @@ function ParamField({ def, pd, spec, nodeId }: { def: AnimationDef; pd: ParamDef
     case 'path':
       return <PathField id={nodeId} value={params[pd.key] as string} onChange={set} />;
   }
+}
+
+const POINT_NAMES = ['Top left', 'Top', 'Top right', 'Left', 'Center', 'Right', 'Bottom left', 'Bottom', 'Bottom right'];
+
+/** The point the animation turns or scales around: 9 presets, or dragged on the canvas. */
+function OriginField({ nodeId, spec }: { nodeId: NodeId; spec: AnimationSpec }) {
+  const a = anchorOf(spec);
+  const on = ANCHOR_POINTS.findIndex((p) => p.x === a.x && p.y === a.y);
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  return (
+    <div class="fld">
+      <span class="fld-label">Origin</span>
+      <div class="anchor-field">
+        <div class="anchor-grid" role="radiogroup" aria-label="Origin">
+          {ANCHOR_POINTS.map((p, i) => (
+            <button
+              key={i}
+              role="radio"
+              aria-checked={i === on}
+              class={`anchor-pt${i === on ? ' is-on' : ''}`}
+              title={POINT_NAMES[i]}
+              aria-label={POINT_NAMES[i]}
+              onClick={() => setAnchor(nodeId, spec.id, p, 'Change origin')}
+            />
+          ))}
+        </div>
+        <div class="anchor-side">
+          <span class="anchor-value">{on >= 0 ? POINT_NAMES[on] : `${pct(a.x)} · ${pct(a.y)}`}</span>
+          <span>Or drag the target on the canvas.</span>
+          {spec.anchor && (
+            <button class="btn small btn-ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setAnchor(nodeId, spec.id, undefined, 'Reset origin')}>
+              Reset
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function summary(spec: AnimationSpec): string {
@@ -111,12 +150,13 @@ function AnimationCard({ nodeId, spec, index, count, open, toggle }: { nodeId: N
                   {spec.repeat && !REPEATS.some(([v]) => v === spec.repeat) ? <option value={spec.repeat}>{spec.repeat} times</option> : null}
                 </SelectField>
               </div>
-              {def.params.length > 0 && (
+              {(def.params.length > 0 || usesAnchor(spec)) && (
                 <div class="anim-group">
                   <span class="anim-group-title">Settings</span>
                   {def.params.map((pd) => (
                     <ParamField key={pd.key} def={def} pd={pd} spec={spec} nodeId={nodeId} />
                   ))}
+                  {usesAnchor(spec) && <OriginField nodeId={nodeId} spec={spec} />}
                 </div>
               )}
             </>
@@ -178,8 +218,23 @@ function AddAnimation({ ids, onAdded }: { ids: readonly NodeId[]; onAdded: (anim
   );
 }
 
+/** Which card is open: a single animation starts open; '' = the user closed it. */
+function openCard(openId: string | null, anims: readonly AnimationSpec[]): string | null {
+  if (openId === null) return anims.length === 1 ? anims[0]!.id : null;
+  return anims.some((a) => a.id === openId) ? openId : null;
+}
+
 export function AnimationSection({ ids }: { ids: readonly NodeId[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
+  // The open card's origin is drawn on the canvas.
+  const single = ids.length === 1 ? ids[0]! : null;
+  const shown = single ? openCard(openId, doc.animationsOf(single)) : null;
+  useEffect(() => {
+    editingAnimation.value = single && shown ? { nodeId: single, animationId: shown } : null;
+    return () => {
+      editingAnimation.value = null;
+    };
+  }, [single, shown]);
   if (ids.length !== 1) {
     return (
       <Section title="Animations">
@@ -190,8 +245,7 @@ export function AnimationSection({ ids }: { ids: readonly NodeId[] }) {
   }
   const id = ids[0]!;
   const anims = doc.animationsOf(id);
-  // Untouched: a single animation starts open. '' = the user closed it.
-  const open = openId === null ? (anims.length === 1 ? anims[0]!.id : null) : anims.some((a) => a.id === openId) ? openId : null;
+  const open = shown;
   return (
     <Section
       title="Animations"

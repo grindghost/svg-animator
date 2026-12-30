@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { IDENTITY, multiply, parseTransform, type Matrix } from '@/core/geometry';
 import { SvgDocument, type ElementNode, type NodeId } from '@/core/model';
 import { importText } from '@/io/import';
-import { buildClipboard, planPaste } from './clipboard';
+import { serializeDocument } from '@/io/serialize';
+import { buildClipboard, planPaste, selectionDocument } from './clipboard';
 
 const SOURCE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <defs><linearGradient id="grad"><stop offset="0" stop-color="red"/></linearGradient></defs>
@@ -39,6 +40,19 @@ describe('clipboard', () => {
     expect(text).toMatch(/<rect[^>]*transform="matrix\(2 0 0 2 10 20\)"/);
     expect(text).not.toContain('<g');
     expect(text).toContain('"clipboard":true');
+  });
+
+  it('can keep the element transform and wrap it in its ancestors instead', () => {
+    const doc = load(SOURCE);
+    const box = bySvgId(doc, 'box');
+    const built = selectionDocument(doc, [box.id], toRootOf(doc), { wrapAncestors: true })!;
+    const text = serializeDocument(built.doc, { metadata: false });
+
+    expect(text).toMatch(/<g transform="(translate\(10,? 20\)|matrix\(1 0 0 1 10 20\))"><rect[^>]*transform="scale\(2\)"/);
+    expect(text).toContain('<linearGradient id="grad">');
+    expect(text).not.toContain('metadata');
+    const copied = [...built.doc.walk()].find((n) => n.kind === 'element' && n.tag === 'rect')!;
+    expect(built.source.get(copied.id)).toBe(box.id);
   });
 
   it('pastes into the same document without duplicating definitions', () => {

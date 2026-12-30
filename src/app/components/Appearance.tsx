@@ -1,6 +1,6 @@
 /**
  * Inspector sections for how elements look: Fill, Stroke (with dashes and
- * line ends) and Effects (opacity, drop shadow). Edits apply to every
+ * line ends) and Effects (blend mode, opacity, drop shadow). Edits apply to every
  * selected element; values are read from the first one.
  */
 import type { JSX } from 'preact';
@@ -15,7 +15,7 @@ import { gradientCss, readPaint, setGradient, setSolid, type Gradient, type Grad
 import { canHaveEnds, END_SHAPES, readEnd, setEnd, syncEndColors, type End, type EndShape } from '../style/markers';
 import { readShadow, setShadow, type Shadow } from '../style/shadow';
 import { dashAttrs, readStroke, type DashStyle, type StrokeStyle } from '../style/stroke';
-import { NumberInput, Section, SegmentedField, SliderField, ToggleField } from './Fields';
+import { NumberInput, Section, SegmentedField, SelectField, SliderField, ToggleField } from './Fields';
 
 type Patch = Record<string, string | null>;
 
@@ -460,12 +460,55 @@ function ShadowEditor({ ids, shadow }: { ids: readonly NodeId[]; shadow: Shadow 
   );
 }
 
+const BLEND_GROUPS: readonly (readonly [string, string][])[] = [
+  [['normal', 'Normal']],
+  [['darken', 'Darken'], ['multiply', 'Multiply'], ['color-burn', 'Color burn']],
+  [['lighten', 'Lighten'], ['screen', 'Screen'], ['color-dodge', 'Color dodge']],
+  [['overlay', 'Overlay'], ['soft-light', 'Soft light'], ['hard-light', 'Hard light']],
+  [['difference', 'Difference'], ['exclusion', 'Exclusion']],
+  [['hue', 'Hue'], ['saturation', 'Saturation'], ['color', 'Color'], ['luminosity', 'Luminosity']],
+];
+
+/**
+ * Set mix-blend-mode in each element's inline style: it is a CSS property,
+ * not an SVG presentation attribute, so an attribute would not be honoured
+ * everywhere. Any attribute of that name from an imported file is dropped.
+ */
+function setBlendMode(ids: readonly NodeId[], mode: string): void {
+  const patches = new Map<NodeId, Patch>();
+  for (const id of ids) {
+    const attrs = doc.element(id).attrs;
+    const decls = (attrs.style ?? '')
+      .split(';')
+      .map((d) => d.trim())
+      .filter((d) => d && d.split(':')[0]!.trim().toLowerCase() !== 'mix-blend-mode');
+    if (mode !== 'normal') decls.push(`mix-blend-mode: ${mode}`);
+    const style = decls.join('; ') || null;
+    const patch: Patch = {};
+    if (style !== (attrs.style ?? null)) patch.style = style;
+    if (attrs['mix-blend-mode'] !== undefined) patch['mix-blend-mode'] = null;
+    if (Object.keys(patch).length) patches.set(id, patch);
+  }
+  if (patches.size) history.execute(new SetAttrsCommand(doc, patches, 'Change blend mode'));
+}
+
 export function EffectsSection({ ids }: { ids: readonly NodeId[] }) {
   const style = computed(ids[0]!);
   const opacity = parseFloat(style?.opacity ?? '1');
+  const blend = style?.mixBlendMode || 'normal';
   const shadow = readShadow(ids[0]!);
   return (
     <Section title="Effects">
+      <SelectField label="Blend mode" value={blend} onChange={(v) => setBlendMode(ids, v)}>
+        {BLEND_GROUPS.flatMap((group, i) => [
+          ...(i ? [<hr key={`hr${i}`} />] : []),
+          ...group.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          )),
+        ])}
+      </SelectField>
       <SliderField
         label="Opacity"
         value={Math.round((Number.isFinite(opacity) ? opacity : 1) * 100)}

@@ -15,6 +15,8 @@ import { HANDLE_POS, HANDLES, type Handle } from '@/canvas/transform-ops';
 import type { Point } from '@/core/geometry';
 import type { NodeId } from '@/core/model';
 import { cursor, gestureCursor, type CursorKind } from '../cursors';
+import { anchorDrag, anchorOnCanvas } from '@/canvas/anchor';
+import { playing } from '../animation';
 
 const poly = (pts: Point[]) => pts.map((p) => `${p.x},${p.y}`).join(' ');
 const dist = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -133,7 +135,10 @@ export function Overlay({ width, height }: { width: number; height: number }) {
   const key = keyObject.value;
   const keyQuad = key ? canvasQuad(key) : null;
   const zoom = view.value.zoom;
-  const showHandles = !!frame && kind !== 'move' && kind !== 'marquee' && kind !== 'rotate';
+  const showHandles = !!frame && kind !== 'move' && kind !== 'marquee' && kind !== 'rotate' && kind !== 'anchor';
+  // The origin of the animation open in the inspector (not while it plays: the shape is elsewhere).
+  const origin = !playing.value && (kind === 'idle' || kind === 'anchor') && !textEditing.value ? anchorOnCanvas() : null;
+  const originDrag = anchorDrag.value;
   // Frame corners (nw, ne, se, sw), center, on-screen side lengths and angle.
   const corners = frame ? [framePoint(frame, 0, 0), framePoint(frame, 1, 0), framePoint(frame, 1, 1), framePoint(frame, 0, 1)] : null;
   const center = frame ? framePoint(frame, 0.5, 0.5) : null;
@@ -221,6 +226,19 @@ export function Overlay({ width, height }: { width: number; height: number }) {
       {frame && kind !== 'marquee' && kind !== 'rotate' && (
         <g class="ov-size" transform={`translate(${center!.x} ${Math.max(...corners!.map((c) => c.y)) + 18})`}>
           <SizeLabel text={`${round(frameW / zoom)} × ${round(frameH / zoom)}`} />
+        </g>
+      )}
+      {origin && (
+        <g class="ov-anchor" data-anchor-id={origin.nodeId} data-anchor-anim={origin.animationId} transform={`translate(${origin.at.x} ${origin.at.y})`}>
+          <circle class="ov-anchor-hit" r={12} />
+          <circle class="ov-anchor-ring" r={7} />
+          <path class="ov-anchor-cross" d="M-12 0H-3M3 0H12M0 -12V-3M0 3V12" />
+          <circle class="ov-anchor-dot" r={1.6} />
+        </g>
+      )}
+      {originDrag && (
+        <g class="ov-size" transform={`translate(${originDrag.at.x} ${originDrag.at.y + 30})`}>
+          <SizeLabel text={`Origin ${Math.round(originDrag.anchor.x * 100)}% · ${Math.round(originDrag.anchor.y * 100)}%`} />
         </g>
       )}
       {rect && <rect class="ov-marquee" x={rect.x} y={rect.y} width={rect.width} height={rect.height} />}

@@ -49,6 +49,13 @@ export interface AnimationSpec {
   repeat?: number;
   /** Set when the spec was migrated from a v1 file and its params still use v1 conventions. */
   origin?: 'v1';
+  /**
+   * The point the animation turns, scales or skews around (and the point
+   * that rides a motion path), as a fraction of the element's box: 0,0 is
+   * the top left, 1,1 the bottom right; outside the box is allowed.
+   * Missing = the animation's own default (center, or bottom for bounces).
+   */
+  anchor?: { x: number; y: number };
 }
 
 /** A bookmark to an element ("named destination"). */

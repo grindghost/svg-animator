@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { SvgRenderer } from '@/render/renderer';
-import { activeTool, doc, docVersion } from '@/state/editor';
+import { activeTool, doc, docVersion, notify } from '@/state/editor';
 import { artboardBox, fitTo, view } from '@/state/view';
 import { attachStage, viewport } from '@/canvas/stage';
 import { gesture, installCanvasInteraction, rotation, spaceHeld } from '@/canvas/interaction';
@@ -9,7 +9,7 @@ import { importFiles, newDocument, pickFiles } from '../actions';
 import { TextEditor } from './TextEditor';
 import { artboardEditing } from '@/canvas/artboard';
 import { Overlay } from './Overlay';
-import { animatedSvg, playing } from '../animation';
+import { animatedSvg, hasAnimations, playing, togglePlay } from '../animation';
 
 /** Styles of the isolated stage. The user's own CSS lives in the same shadow tree but can't reach the app. */
 const STAGE_CSS = `
@@ -55,7 +55,14 @@ export function Canvas() {
       if (root) requestAnimationFrame(() => fitTo(viewport()));
     });
     attachStage(renderer, canvas);
-    const uninstall = installCanvasInteraction(canvas);
+    const uninstall = installCanvasInteraction(canvas, {
+      // Tap Space to play or stop the preview; hold it to pan.
+      onSpaceTap: () => {
+        if (doc.isEmpty) return;
+        if (!playing.value && !hasAnimations()) return notify('Add an animation to preview it');
+        togglePlay();
+      },
+    });
 
     const observer = new ResizeObserver(([entry]) => {
       if (entry) setSize({ w: entry.contentRect.width, h: entry.contentRect.height });

@@ -4,6 +4,7 @@ import { doc, docVersion, togglePanel } from '@/state/editor';
 import { selection } from '@/state/selection';
 import { AlignButtons, OrderButtons, PathfinderButtons } from './ArrangeButtons';
 import { AnimationSection } from './AnimationEditor';
+import { CodeSection } from './CodeSection';
 import { EffectsSection, FillSection, StrokeSection } from './Appearance';
 import { keyObject, scope, select } from '@/state/selection';
 import { clipOwner, clipShapesOf } from '@/core/clip';
@@ -183,6 +184,7 @@ export function Inspector() {
         {!clipShapes && <StrokeSection ids={ids} />}
         {!clipShapes && <EffectsSection ids={ids} />}
         <AnimationSection ids={ids} />
+        <CodeSection ids={ids} />
       </Panel>
     );
   }

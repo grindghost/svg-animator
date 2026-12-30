@@ -5,7 +5,7 @@
  */
 import type { ComponentChildren } from 'preact';
 import { signal } from '@preact/signals';
-import { useId } from 'preact/hooks';
+import { useId, useRef } from 'preact/hooks';
 import { beginLiveEdit, endLiveEdit } from '../animation';
 
 const CLOSED_KEY = 'svg-animator-v2-closed-sections';
@@ -66,10 +66,21 @@ const tidy = (v: number, step: number) => Number(v.toFixed(decimalsOf(step)));
  * Drag left/right on an element to change a number: one `step` per pixel,
  * ×10 with Shift, ×0.1 with Alt. The whole drag is one undo step.
  */
-export function scrub(opts: { value: number; step: number; min?: number; max?: number; label: string; onChange: (v: number) => void }) {
+export function scrub(opts: {
+  value: number;
+  step: number;
+  min?: number;
+  max?: number;
+  label: string;
+  onChange: (v: number) => void;
+  /** Leave this press to the browser (typing in a focused field). */
+  skip?: (e: PointerEvent) => boolean;
+  /** A press released without dragging. */
+  onClick?: () => void;
+}) {
   return {
     onPointerDown(e: PointerEvent) {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || opts.skip?.(e)) return;
       e.preventDefault();
       const el = e.currentTarget as HTMLElement;
       el.setPointerCapture(e.pointerId);
@@ -95,6 +106,7 @@ export function scrub(opts: { value: number; step: number; min?: number; max?: n
         el.removeEventListener('pointercancel', up);
         document.documentElement.classList.remove('is-scrubbing');
         if (moved) endLiveEdit();
+        else opts.onClick?.();
       };
       el.addEventListener('pointermove', move);
       el.addEventListener('pointerup', up);
@@ -119,18 +131,26 @@ export function NumberInput(props: {
   onCommit: (v: number) => void;
 }) {
   const { min = -Infinity, max = Infinity, step } = props;
+  const input = useRef<HTMLInputElement>(null);
+  // The whole box scrubs; a click without dragging focuses it for typing.
+  const drag = scrub({
+    value: props.value,
+    step,
+    min,
+    max,
+    label: `Change ${(props.label ?? 'value').toLowerCase()}`,
+    onChange: props.onCommit,
+    skip: (e) => e.target === input.current && document.activeElement === input.current,
+    onClick: () => {
+      input.current?.focus();
+      input.current?.select();
+    },
+  });
   return (
-    <span class={`num${props.prefix ? ' has-prefix' : ''}`}>
-      {props.prefix && (
-        <span
-          class="num-prefix scrubbable"
-          title="Drag to change · Shift ×10 · Alt ×0.1"
-          {...scrub({ value: props.value, step, min, max, label: `Change ${(props.label ?? 'value').toLowerCase()}`, onChange: props.onCommit })}
-        >
-          {props.prefix}
-        </span>
-      )}
+    <span class={`num scrub-box${props.prefix ? ' has-prefix' : ''}`} title="Drag to change · Shift ×10 · Alt ×0.1" {...drag}>
+      {props.prefix && <span class="num-prefix scrubbable">{props.prefix}</span>}
       <input
+        ref={input}
         id={props.id}
         type="number"
         inputMode="decimal"

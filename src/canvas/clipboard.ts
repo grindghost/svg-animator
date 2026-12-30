@@ -17,8 +17,31 @@ export type ToRoot = (id: NodeId) => Matrix | null;
 
 /** Serialize `ids` (and the definitions they reference) for the clipboard. */
 export function buildClipboard(doc: SvgDocument, ids: readonly NodeId[], toRoot: ToRoot): string {
+  const built = selectionDocument(doc, ids, toRoot);
+  return built ? serializeDocument(built.doc, { clipboard: true }) : '';
+}
+
+export interface SelectionDocument {
+  doc: SvgDocument;
+  /** Node in `doc` → the node of the source document it was copied from. */
+  source: Map<NodeId, NodeId>;
+}
+
+/**
+ * A standalone document holding `ids` and the definitions they use.
+ * By default each element gets its full position baked into its own
+ * transform. With `wrapAncestors`, it keeps its own transform and sits in a
+ * <g> carrying its ancestors' instead, so measurements made in its parent's
+ * space (animation pivots) still hold.
+ */
+export function selectionDocument(
+  doc: SvgDocument,
+  ids: readonly NodeId[],
+  toRoot: ToRoot,
+  options: { wrapAncestors?: boolean } = {},
+): SelectionDocument | null {
   const root = doc.root;
-  if (!root || !ids.length) return '';
+  if (!root || !ids.length) return null;
   const order = [...doc.walk()].map((n) => n.id);
   const sorted = [...ids].sort((a, b) => order.indexOf(a) - order.indexOf(b));
 
@@ -27,14 +50,27 @@ export function buildClipboard(doc: SvgDocument, ids: readonly NodeId[], toRoot:
   const svg: ElementNode = { kind: 'element', id: 'r', tag: 'svg', attrs: rootAttrs, children: [], parent: null };
   clip.load({ rootId: svg.id, nodes: [svg], animations: {}, destinations: [] });
 
+  const ancestorsOf = (id: NodeId): Matrix | null => {
+    const parent = doc.get(id).parent;
+    if (!parent || parent === root.id) return null;
+    const own = toRoot(id);
+    return own ? multiply(own, invert(parseTransform(doc.element(id).attrs.transform))) : toRoot(parent);
+  };
+  const wraps = new Map<NodeId, string>();
   const items = sorted.map((id) => {
     const sub = doc.extract(id);
     const top = sub.nodes[0] as ElementNode;
-    // Bake every ancestor transform (and nested viewBoxes) into the element.
-    const full = toRoot(id) ?? parseTransform(top.attrs.transform);
-    const t = formatTransform(full);
-    if (t) top.attrs.transform = t;
-    else delete top.attrs.transform;
+    if (options.wrapAncestors) {
+      const outer = ancestorsOf(id);
+      const t = outer ? formatTransform(outer) : '';
+      if (t) wraps.set(id, t);
+    } else {
+      // Bake every ancestor transform (and nested viewBoxes) into the element.
+      const full = toRoot(id) ?? parseTransform(top.attrs.transform);
+      const t = formatTransform(full);
+      if (t) top.attrs.transform = t;
+      else delete top.attrs.transform;
+    }
     return { ...sub, destinations: [] };
   });
 
@@ -56,14 +92,34 @@ export function buildClipboard(doc: SvgDocument, ids: readonly NodeId[], toRoot:
     queue.push(...referencedIds(sub.nodes));
   }
 
+  const source = new Map<NodeId, NodeId>();
+  const copy = (sub: Subtree) => {
+    const olds = sub.nodes.map((n) => n.id);
+    let i = 0;
+    return reidentify(sub, () => {
+      const id = clip.newId();
+      source.set(id, olds[i++]!);
+      return id;
+    });
+  };
+
   if (defs.length) {
     const defsEl: ElementNode = { kind: 'element', id: clip.newId(), tag: 'defs', attrs: {}, children: [], parent: null };
     clip.insert({ rootId: defsEl.id, nodes: [defsEl], animations: {}, destinations: [] }, svg.id, 0);
-    for (const d of defs) clip.insert(reidentify(d, () => clip.newId()), defsEl.id, 99999);
+    for (const d of defs) clip.insert(copy(d), defsEl.id, 99999);
   }
-  for (const item of items) clip.insert(reidentify(item, () => clip.newId()), svg.id, 99999);
+  for (const item of items) {
+    const t = wraps.get(item.rootId);
+    let parent = svg.id;
+    if (t) {
+      const g: ElementNode = { kind: 'element', id: clip.newId(), tag: 'g', attrs: { transform: t }, children: [], parent: null };
+      clip.insert({ rootId: g.id, nodes: [g], animations: {}, destinations: [] }, svg.id, 99999);
+      parent = g.id;
+    }
+    clip.insert(copy(item), parent, 99999);
+  }
 
-  return serializeDocument(clip, { clipboard: true });
+  return { doc: clip, source };
 }
 
 export interface PastePlan {

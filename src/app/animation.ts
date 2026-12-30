@@ -5,7 +5,8 @@ import { createAnimation } from '@/anim/catalog';
 import { SetAnimationsCommand } from '@/core/commands';
 import type { AnimationSpec, ElementNode, NodeId } from '@/core/model';
 import { serializeDocument } from '@/io/serialize';
-import { parentSpaceBox } from '@/canvas/stage';
+import { selectionDocument } from '@/canvas/clipboard';
+import { elementToRoot, parentSpaceBox } from '@/canvas/stage';
 import { doc, history } from '@/state/editor';
 import { fontStyleMarkup } from '@/text/session';
 
@@ -19,6 +20,25 @@ export function renderAnimations(node: ElementNode, animations: readonly Animati
 export function animatedSvg(options: { metadata?: boolean; pretty?: boolean; fonts?: boolean } = {}): string {
   const { fonts = false, ...rest } = options;
   return serializeDocument(doc, { ...rest, renderAnimations, extraDefs: fonts ? [fontStyleMarkup()] : [] });
+}
+
+/**
+ * The selected elements as a standalone, readable SVG file: their
+ * definitions included, no editor metadata. With `animations`, their SMIL
+ * too, exactly as the export writes it.
+ */
+export function selectionSvg(ids: readonly NodeId[], options: { animations?: boolean } = {}): string {
+  const built = selectionDocument(doc, ids, elementToRoot, { wrapAncestors: options.animations });
+  if (!built) return '';
+  const original = (node: ElementNode) => {
+    const id = built.source.get(node.id);
+    return id && doc.has(id) ? doc.element(id) : node;
+  };
+  return serializeDocument(built.doc, {
+    metadata: false,
+    pretty: true,
+    renderAnimations: options.animations ? (node, anims, uid) => renderAnimations(original(node), anims, uid) : undefined,
+  });
 }
 
 // ---------- Playback ----------

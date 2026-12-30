@@ -77,7 +77,7 @@ export function TopBar() {
           class={`btn btn-play${playing.value ? ' is-playing' : ''}`}
           disabled={!hasDoc || (!playing.value && !hasAnimations())}
           aria-pressed={playing.value}
-          title={hasAnimations() ? `${playing.value ? 'Stop' : 'Play'} the animation (⇧Space)` : 'Add an animation to play it'}
+          title={hasAnimations() ? `${playing.value ? 'Stop' : 'Play'} the animation (Space)` : 'Add an animation to play it'}
           onClick={() => togglePlay()}
         >
           <Icon name={playing.value ? 'stop' : 'play'} size={16} /> {playing.value ? 'Stop' : 'Play'}

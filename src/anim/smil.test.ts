@@ -134,3 +134,32 @@ describe('export round trip', () => {
     expect(anims(reopened)).toEqual(anims(doc));
   });
 });
+
+describe('animation origin', () => {
+  const spinAt = (anchor?: { x: number; y: number }) => {
+    const spec = createAnimation('spin');
+    if (anchor) spec.anchor = anchor;
+    const dom = parse(animationMarkup([spec], ctx).before + '<rect/></g>');
+    return [...dom.querySelectorAll('animateTransform[type="translate"]')].map((a) => a.getAttribute('values')!.split(';')[0]);
+  };
+  it('turns around the center by default', () => {
+    expect(spinAt()).toEqual(['30 50', '-30 -50']);
+  });
+  it('turns around the chosen point of the box', () => {
+    expect(spinAt({ x: 0, y: 0 })).toEqual(['10 20', '-10 -20']);
+    expect(spinAt({ x: 1, y: 1.5 })).toEqual(['50 110', '-50 -110']);
+  });
+  it('replaces the bottom pivot of bounces', () => {
+    const spec = createAnimation('bounce');
+    const bottom = parse(animationMarkup([spec], ctx).before + '<rect/></g>').querySelector('animateTransform')!.getAttribute('values')!.split(';')[0];
+    expect(bottom).toBe('30 80');
+    spec.anchor = { x: 0.5, y: 0 };
+    const top = parse(animationMarkup([spec], ctx).before + '<rect/></g>').querySelector('animateTransform')!.getAttribute('values')!.split(';')[0];
+    expect(top).toBe('30 20');
+  });
+  it('keeps a valid origin from a file and drops a broken one', () => {
+    const base = createAnimation('spin');
+    expect(normalizeAnimation({ ...base, anchor: { x: 0, y: 1 } }).anchor).toEqual({ x: 0, y: 1 });
+    expect(normalizeAnimation({ ...base, anchor: { x: 'a', y: 1 } as never }).anchor).toBeUndefined();
+  });
+});

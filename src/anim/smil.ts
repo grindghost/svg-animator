@@ -100,6 +100,10 @@ function render(spec: AnimationSpec, ctx: AnimationContext): { wrapperAttrs: str
   const box = ctx.box;
   const cx = box ? box.x + box.width / 2 : 0;
   const cy = box ? box.y + box.height / 2 : 0;
+  // A chosen origin replaces every default pivot (center or bottom).
+  const anchor = spec.anchor && box ? { x: box.x + spec.anchor.x * box.width, y: box.y + spec.anchor.y * box.height } : null;
+  const ax = anchor ? anchor.x : cx;
+  const ay = anchor ? anchor.y : cy;
   const wrapperSmil: string[] = [];
   const inside: string[] = [];
   const defs: string[] = [];
@@ -129,8 +133,8 @@ function render(spec: AnimationSpec, ctx: AnimationContext): { wrapperAttrs: str
         const hasKY = varies('skewY');
         const hasS = varies('sx') || varies('sy');
         const pivot = hasR || hasKX || hasKY || hasS;
-        const px = pivot ? cx : 0;
-        const py = pivot ? (effect.pivot === 'bottom' && box ? box.y + box.height : cy) : 0;
+        const px = pivot ? ax : 0;
+        const py = pivot ? (anchor ? ay : effect.pivot === 'bottom' && box ? box.y + box.height : cy) : 0;
         if (hasT || pivot) {
           wrapperSmil.push(transformTag('translate', channel(keys, (v) => `${fmt(px + (v.tx ?? 0))} ${fmt(py + (v.ty ?? 0))}`)));
         }
@@ -183,15 +187,15 @@ function render(spec: AnimationSpec, ctx: AnimationContext): { wrapperAttrs: str
         wrapperSmil.push(tag('animateMotion', `path="${path}" calcMode="paced"`));
         if (effect.orient) {
           const end = effect.clockwise ? 360 : -360;
-          wrapperSmil.push(transformTag('rotate', `values="0 ${fmt(cx)} ${fmt(cy)};${end} ${fmt(cx)} ${fmt(cy)}" keyTimes="0;1" calcMode="linear"`));
+          wrapperSmil.push(transformTag('rotate', `values="0 ${fmt(ax)} ${fmt(ay)};${end} ${fmt(ax)} ${fmt(ay)}" keyTimes="0;1" calcMode="linear"`));
         }
         break;
       }
       case 'path': {
-        // The wrapper's origin rides the path; the element is shifted so its center sits on it.
+        // The wrapper's origin rides the path; the element is shifted so its origin (center by default) sits on it.
         const points = effect.reverse ? ' keyPoints="1;0" keyTimes="0;1"' : '';
         wrapperSmil.push(tag('animateMotion', `path="${esc(effect.d)}" rotate="${effect.orient ? 'auto' : '0'}" calcMode="linear"${points}`));
-        wrapperSmil.push(transformTag('translate', constant(`${fmt(-cx)} ${fmt(-cy)}`)));
+        wrapperSmil.push(transformTag('translate', constant(`${fmt(-ax)} ${fmt(-ay)}`)));
         break;
       }
     }

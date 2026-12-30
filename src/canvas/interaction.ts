@@ -16,6 +16,7 @@ import { editText, finishPen, penActive, penBackspace, penDown, penHover, placeT
 
 import { maxRadius, radiusAttrs, radiusFromPoint, type Corner } from '@/core/corner-radius';
 import { clipOwner } from '@/core/clip';
+import { anchorAt, anchorDrag, setAnchor } from './anchor';
 import { applyScreenTransform, resizeTransform, rotationAngle, snapBox, snapLines, type Handle } from './transform-ops';
 
 // ---------- State the overlay draws ----------
@@ -23,7 +24,7 @@ import { applyScreenTransform, resizeTransform, rotationAngle, snapBox, snapLine
 export const hoverId = signal<NodeId | null>(null);
 export const marquee = signal<Rect | null>(null);
 export const guides = signal<{ x: number | null; y: number | null }>({ x: null, y: null });
-export type GestureKind = 'idle' | 'pan' | 'move' | 'resize' | 'rotate' | 'radius' | 'marquee' | 'draw';
+export type GestureKind = 'idle' | 'pan' | 'move' | 'resize' | 'rotate' | 'radius' | 'anchor' | 'marquee' | 'draw';
 
 /** The rotation being dragged, for the overlay's angle label (canvas px). */
 export const rotation = signal<{ pivot: Point; angle: number } | null>(null);
@@ -130,8 +131,13 @@ export const contextMenuRequest = signal<{ x: number; y: number; source: 'canvas
 
 // ---------- Pointer handling ----------
 
-export function installCanvasInteraction(canvas: HTMLElement): () => void {
+/** A quick press of Space, released without panning, counts as a tap. */
+const SPACE_TAP_MS = 300;
+
+export function installCanvasInteraction(canvas: HTMLElement, options: { onSpaceTap?: () => void } = {}): () => void {
   let cancel: (() => void) | null = null;
+  // Space alone: a tap (onSpaceTap), or held to pan. Null when the press can't be a tap.
+  let spaceDownAt: number | null = null;
 
   const local = (e: PointerEvent | WheelEvent | MouseEvent): Point => {
     const r = canvas.getBoundingClientRect();
@@ -321,6 +327,29 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
     }, 0);
   };
 
+  /** Drag an animation's origin; it snaps to the box's corners, side middles and center (Alt: no snapping). */
+  const startAnchor = (e: PointerEvent, nodeId: NodeId, animationId: string) => {
+    const start = local(e);
+    drag(e, 'anchor', {
+      begin: () => history.begin('Move origin'),
+      move: (d, ev) => {
+        const p = { x: start.x + d.x, y: start.y + d.y };
+        const a = anchorAt(nodeId, p, ev.altKey ? 0 : 8);
+        if (!a) return;
+        setAnchor(nodeId, animationId, a);
+        anchorDrag.value = { at: p, anchor: a };
+      },
+      end: (moved) => {
+        anchorDrag.value = null;
+        if (moved && history.inTransaction) history.commit();
+      },
+      abort: () => {
+        anchorDrag.value = null;
+        if (history.inTransaction) history.rollback();
+      },
+    }, 0);
+  };
+
   const startArtboardResize = (e: PointerEvent, handle: Handle) => {
     const start = artboardBox();
     drag(e, 'resize', {
@@ -416,6 +445,7 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
     if (cancel) return;
     if (e.button === 1 || spaceHeld.value || activeTool.value === 'hand') {
       e.preventDefault();
+      spaceDownAt = null;
       return startPan(e);
     }
     if (e.button !== 0 || doc.isEmpty) return;
@@ -438,6 +468,8 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
       artboardEditing.value = false;
     }
 
+    const anchorHit = (e.target as Element | null)?.closest?.('[data-anchor-id]');
+    if (anchorHit) return startAnchor(e, anchorHit.getAttribute('data-anchor-id')!, anchorHit.getAttribute('data-anchor-anim')!);
     const handle = (e.target as Element | null)?.closest?.('[data-handle]')?.getAttribute('data-handle') as Handle | null;
     if (handle) return startResize(e, handle);
     // The clip outline drawn by the overlay: picks the clip shape.
@@ -513,6 +545,7 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
   };
 
   const onWheel = (e: WheelEvent) => {
+    spaceDownAt = null;
     e.preventDefault();
     if (doc.isEmpty) return;
     const p = local(e);
@@ -532,9 +565,13 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.code === 'Space' && !isTyping(e.target)) {
-      if (!e.repeat) spaceHeld.value = true;
+      if (!e.repeat) {
+        spaceHeld.value = true;
+        const modified = e.shiftKey || e.altKey || e.metaKey || e.ctrlKey;
+        spaceDownAt = modified || gesture.value !== 'idle' ? null : performance.now();
+      }
       e.preventDefault();
-    }
+    } else if (spaceHeld.value) spaceDownAt = null;
     if (e.key === 'Escape' && cancel) {
       e.stopImmediatePropagation();
       cancel();
@@ -564,9 +601,20 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
     }
   };
   const onKeyUp = (e: KeyboardEvent) => {
-    if (e.code === 'Space') spaceHeld.value = false;
+    if (e.code !== 'Space') return;
+    spaceHeld.value = false;
+    const tapped = spaceDownAt !== null && performance.now() - spaceDownAt < SPACE_TAP_MS && !isTyping(e.target);
+    spaceDownAt = null;
+    if (tapped && options.onSpaceTap) {
+      // A focused button would also take Space as a click.
+      e.preventDefault();
+      options.onSpaceTap();
+    }
   };
-  const onBlur = () => (spaceHeld.value = false);
+  const onBlur = () => {
+    spaceHeld.value = false;
+    spaceDownAt = null;
+  };
   const onLeave = () => {
     hoverId.value = null;
     penHover(null);

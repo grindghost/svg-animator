@@ -483,6 +483,29 @@ export function createAnimation(type: string): AnimationSpec {
 }
 
 /** Bring a spec read from a file to the current conventions. Unknown types are kept as-is. */
+/** Where the animation pivots by default, as a fraction of the box. */
+export function defaultAnchor(spec: AnimationSpec): { x: number; y: number } {
+  const def = animationDef(spec.type);
+  const effects = def ? def.build(withDefaults(def, spec.params)) : [];
+  const bottom = effects.some((e) => e.kind === 'transform' && e.pivot === 'bottom');
+  return { x: 0.5, y: bottom ? 1 : 0.5 };
+}
+
+/** Whether moving the origin changes anything: turns, scales, skews, orbits that turn, paths. */
+export function usesAnchor(spec: AnimationSpec): boolean {
+  const def = animationDef(spec.type);
+  if (!def) return false;
+  return def.build(withDefaults(def, spec.params)).some((e) => {
+    if (e.kind === 'path') return true;
+    if (e.kind === 'orbit') return e.orient;
+    if (e.kind !== 'transform') return false;
+    return e.keys.some((k) => {
+      const v = k.value;
+      return Math.abs(v.rotate ?? 0) > 1e-9 || Math.abs(v.skewX ?? 0) > 1e-9 || Math.abs(v.skewY ?? 0) > 1e-9 || Math.abs((v.sx ?? 1) - 1) > 1e-9 || Math.abs((v.sy ?? 1) - 1) > 1e-9;
+    });
+  });
+}
+
 export function normalizeAnimation(raw: AnimationSpec): AnimationSpec {
   // Files are untrusted: coerce every field.
   const finite = (v: unknown, fallback: number) => (Number.isFinite(Number(v)) ? Number(v) : fallback);
@@ -495,6 +518,11 @@ export function normalizeAnimation(raw: AnimationSpec): AnimationSpec {
   };
   if (raw.delay !== undefined) spec.delay = Math.max(0, finite(raw.delay, 0));
   if (raw.repeat !== undefined) spec.repeat = Math.max(0, Math.round(finite(raw.repeat, 0)));
+  const a = raw.anchor as unknown;
+  if (a && typeof a === 'object' && Number.isFinite(Number((a as { x: unknown }).x)) && Number.isFinite(Number((a as { y: unknown }).y))) {
+    const clamp = (v: unknown) => Math.min(10, Math.max(-10, Number(v)));
+    spec.anchor = { x: clamp((a as { x: unknown }).x), y: clamp((a as { y: unknown }).y) };
+  } else delete spec.anchor;
   const def = animationDef(spec.type);
   if (!def) return spec;
   let params = spec.params;
