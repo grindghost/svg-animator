@@ -2,12 +2,17 @@ import { activeTool, history, panelsVisible, togglePanel, TOOLS } from '@/state/
 import { escape, selection } from '@/state/selection';
 import { exportSvg, pickFiles } from './actions';
 import { deleteSelection, duplicateSelection, nudge, selectAll } from './edit';
+import { alignSelection, groupSelection, orderSelection, toggleHiddenSelection, ungroupSelection, zoomToSelection } from './arrange';
+import type { AlignMode } from '@/canvas/align';
 import { zoomActual, zoomFit, zoomIn, zoomOut } from './components/ZoomControls';
 
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
+
+/** Alt + letter aligns (by physical key: Alt changes the typed character on a Mac). */
+const ALIGN_CODES: Record<string, AlignMode> = { KeyA: 'left', KeyD: 'right', KeyH: 'hcenter', KeyW: 'top', KeyS: 'bottom', KeyV: 'vcenter' };
 
 const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -28,6 +33,11 @@ export function installShortcuts(): () => void {
     };
 
     if (mod) {
+      const hasSel = selection.value.length > 0;
+      if (e.code === 'BracketRight' && hasSel) return run(() => orderSelection(e.shiftKey ? 'front' : 'forward'));
+      if (e.code === 'BracketLeft' && hasSel) return run(() => orderSelection(e.shiftKey ? 'back' : 'backward'));
+      if (e.code === 'KeyG' && hasSel) return run(() => (e.shiftKey ? ungroupSelection() : groupSelection()));
+      if (e.code === 'KeyH' && e.shiftKey && hasSel) return run(toggleHiddenSelection);
       if (key === 'z') return run(() => (e.shiftKey ? history.redo() : history.undo()));
       if (key === 'y') return run(() => history.redo());
       if (key === 'o') return run(pickFiles);
@@ -40,10 +50,15 @@ export function installShortcuts(): () => void {
       if (key === '\\') return run(() => (panelsVisible.value = !panelsVisible.value));
       return;
     }
-    if (e.altKey) return;
+    if (e.altKey) {
+      const mode = ALIGN_CODES[e.code];
+      if (mode && selection.value.length) run(() => alignSelection(mode));
+      return;
+    }
 
     if (e.shiftKey && e.code === 'Digit1') return run(zoomFit);
     if (e.shiftKey && e.code === 'Digit0') return run(zoomActual);
+    if (e.shiftKey && e.code === 'Digit2') return run(zoomToSelection);
 
     const arrow = ARROWS[e.key];
     if (arrow && selection.value.length) {

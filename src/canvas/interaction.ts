@@ -35,17 +35,20 @@ interface TransformTarget {
 }
 
 function captureTargets(ids: readonly NodeId[]): TransformTarget[] {
-  return ids.flatMap((id) => {
+  // A child selected with its group moves with the group, not twice.
+  const top = ids.filter((id) => !ids.some((other) => other !== id && doc.has(other) && doc.has(id) && doc.contains(other, id)));
+  return top.flatMap((id) => {
     const p = parentToCanvas(id);
     return p ? [{ id, own: parseTransform(doc.element(id).attrs.transform), parentToCanvas: p }] : [];
   });
 }
 
 /** Apply a canvas-space transform to every target (one merged command per gesture). */
-function transformTargets(targets: TransformTarget[], screen: Matrix, label: string): void {
+function transformTargets(targets: TransformTarget[], screen: Matrix | ((t: TransformTarget) => Matrix), label: string): void {
   const patches = new Map<NodeId, Record<string, string | null>>();
   for (const t of targets) {
-    const next = formatTransform(applyScreenTransform(t.own, t.parentToCanvas, screen));
+    const m = typeof screen === 'function' ? screen(t) : screen;
+    const next = formatTransform(applyScreenTransform(t.own, t.parentToCanvas, m));
     patches.set(t.id, { transform: next || null });
   }
   history.execute(new SetAttrsCommand(doc, patches, label));
@@ -61,6 +64,28 @@ export function moveSelection(dx: number, dy: number, label = 'Move'): void {
   if (!targets.length) return;
   history.transact(label, () => transformTargets(targets, translate(dx, dy), label));
 }
+
+/** Move each element by its own canvas-pixel offset (align, distribute). */
+export function translateEach(offsets: ReadonlyMap<NodeId, Point>, label: string): void {
+  const targets = captureTargets([...offsets.keys()]).filter((t) => {
+    const o = offsets.get(t.id)!;
+    return Math.abs(o.x) > 1e-6 || Math.abs(o.y) > 1e-6;
+  });
+  if (!targets.length) return;
+  history.transact(label, () =>
+    transformTargets(targets, (t) => translate(offsets.get(t.id)!.x, offsets.get(t.id)!.y), label),
+  );
+}
+
+/** The root artboard in canvas pixels. */
+export function artboardCanvasRect(): Rect {
+  const v = view.value;
+  const ab = artboardBox();
+  return { x: ab.x * v.zoom + v.panX, y: ab.y * v.zoom + v.panY, width: ab.width * v.zoom, height: ab.height * v.zoom };
+}
+
+/** Request to open the context menu at a canvas-relative or page position. */
+export const contextMenuRequest = signal<{ x: number; y: number; source: 'canvas' | 'layers' } | null>(null);
 
 // ---------- Pointer handling ----------
 
@@ -131,10 +156,7 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
         targets = captureTargets(selection.value);
         startBox = selectionBox();
         const others = scopeChildren().filter((id) => !selectionSet.value.has(id));
-        const v = view.value;
-        const ab = artboardBox();
-        const artboard = { x: ab.x * v.zoom + v.panX, y: ab.y * v.zoom + v.panY, width: ab.width * v.zoom, height: ab.height * v.zoom };
-        snap = snapLines([artboard, ...others.flatMap((id) => canvasBox(id) ?? [])]);
+        snap = snapLines([artboardCanvasRect(), ...others.flatMap((id) => canvasBox(id) ?? [])]);
         history.begin('Move');
       },
       move: (d, ev) => {
@@ -263,6 +285,19 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
     select(inner ? [inner] : []);
   };
 
+  const onContextMenu = (e: MouseEvent) => {
+    e.preventDefault();
+    if (cancel || doc.isEmpty) return;
+    // Right-click on an unselected element selects it first, like a click.
+    const target = targetOf(e);
+    if (target && !selectionSet.value.has(target)) select([target]);
+    else if (!target) {
+      const box = selectionBox();
+      if (!box || !rectContains(box, local(e))) clearSelection();
+    }
+    contextMenuRequest.value = { x: e.clientX, y: e.clientY, source: 'canvas' };
+  };
+
   const onHover = (e: PointerEvent) => {
     if (gesture.value !== 'idle' || activeTool.value !== 'select') {
       hoverId.value = null;
@@ -311,6 +346,7 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
   canvas.addEventListener('pointermove', onHover);
   canvas.addEventListener('pointerleave', onLeave);
   canvas.addEventListener('dblclick', onDoubleClick);
+  canvas.addEventListener('contextmenu', onContextMenu);
   canvas.addEventListener('wheel', onWheel, { passive: false });
   // Capture so Escape cancels a drag before the global shortcut clears the selection.
   window.addEventListener('keydown', onKeyDown, true);
@@ -323,6 +359,7 @@ export function installCanvasInteraction(canvas: HTMLElement): () => void {
     canvas.removeEventListener('pointermove', onHover);
     canvas.removeEventListener('pointerleave', onLeave);
     canvas.removeEventListener('dblclick', onDoubleClick);
+    canvas.removeEventListener('contextmenu', onContextMenu);
     canvas.removeEventListener('wheel', onWheel);
     window.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('keyup', onKeyUp);

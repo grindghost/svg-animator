@@ -1,13 +1,15 @@
 import { useEffect } from 'preact/hooks';
 import { dirty, doc, inspectorOpen, layersOpen, panelsVisible } from '@/state/editor';
 import { Canvas } from './components/Canvas';
-import { Inspector, LayersPanel } from './components/Panels';
+import { Inspector } from './components/Panels';
+import { LayersPanel } from './components/Layers';
 import { Toasts } from './components/Toasts';
 import { Toolbar } from './components/Toolbar';
 import { TopBar } from './components/TopBar';
 import { installShortcuts } from './shortcuts';
 import { installClipboard } from './edit';
 import { ZoomControls } from './components/ZoomControls';
+import { ContextMenu } from './components/ContextMenu';
 
 export function App() {
   useEffect(() => installShortcuts(), []);
@@ -29,6 +31,7 @@ export function App() {
       {showPanels && inspectorOpen.value && <Inspector />}
       {showPanels && <Toolbar />}
       {showPanels && <ZoomControls />}
+      <ContextMenu />
       <Toasts />
       {!showPanels && (
         <button class="btn floating show-ui" onClick={() => (panelsVisible.value = true)}>

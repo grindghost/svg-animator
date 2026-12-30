@@ -165,3 +165,30 @@ export class SetDestinationsCommand implements Command {
     if (this.previous) this.doc.setDestinations(this.previous);
   }
 }
+
+/** Replace the content of a text node (CSS in <style>, a <text> string). */
+export class SetTextCommand implements Command {
+  private previous: string | null = null;
+
+  constructor(
+    private readonly doc: SvgDocument,
+    private readonly id: NodeId,
+    private text: string,
+    readonly label = 'Edit text',
+  ) {}
+
+  do(): void {
+    const prev = this.doc.setText(this.id, this.text);
+    this.previous ??= prev;
+  }
+
+  undo(): void {
+    if (this.previous !== null) this.doc.setText(this.id, this.previous);
+  }
+
+  merge(next: Command): boolean {
+    if (!(next instanceof SetTextCommand) || next.doc !== this.doc || next.id !== this.id) return false;
+    this.text = next.text;
+    return true;
+  }
+}

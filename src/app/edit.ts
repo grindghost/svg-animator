@@ -1,4 +1,5 @@
 /** Editing operations on the selection: delete, duplicate, nudge, clipboard. */
+import { signal } from '@preact/signals';
 import { IDENTITY } from '@/core/geometry';
 import { InsertCommand, RemoveCommand } from '@/core/commands';
 import { reidentify, type ElementNode, type NodeId, type Subtree } from '@/core/model';
@@ -112,6 +113,39 @@ function ensureDefs(): NodeId {
   return defs.id;
 }
 
+/**
+ * Last copy made in this tab. The context menu can't fire real paste events;
+ * it reads the clipboard API and falls back to this when reading is refused.
+ */
+export const lastCopied = signal<string | null>(null);
+
+export async function menuCopy(cut = false): Promise<void> {
+  const text = copySelection();
+  if (!text) return;
+  lastCopied.value = text;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // Still pasteable inside the editor through `lastCopied`.
+  }
+  if (cut) {
+    const n = selection.value.length;
+    history.execute(new RemoveCommand(doc, [...selection.value], n > 1 ? `Cut ${plural(n, 'element')}` : 'Cut'));
+  }
+}
+
+export async function menuPaste(): Promise<void> {
+  let text: string | null = null;
+  try {
+    text = await navigator.clipboard.readText();
+  } catch {
+    // Permission refused or unsupported.
+  }
+  if (text && pasteText(text)) return;
+  if (lastCopied.value && pasteText(lastCopied.value)) return;
+  notify('Nothing to paste here. Press ⌘V / Ctrl+V to paste from another app.');
+}
+
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName));
 
@@ -123,6 +157,7 @@ export function installClipboard(): () => void {
     if (!text) return;
     e.preventDefault();
     e.clipboardData.setData('text/plain', text);
+    lastCopied.value = text;
     if (cut) {
       const n = selection.value.length;
       history.execute(new RemoveCommand(doc, [...selection.value], n > 1 ? `Cut ${plural(n, 'element')}` : 'Cut'));
