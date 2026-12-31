@@ -2,14 +2,14 @@ import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import '../tokens.css';
 import './home.css';
-import { EDITOR_URL, openFileInEditor } from '../handoff';
-import { Mark, Stretch } from '../Mark';
-import { mode } from '../motion';
+import { openFileInEditor } from '../handoff';
+import { Stretch } from '../Mark';
+import { Footer, Freeze, Header, URLS } from '../site/Shell';
 import { Hero } from './Hero';
 import { Practice } from './Practice';
 import { Rail } from './Rail';
 import { Roster, Whistle } from './Roster';
-import { Footer, Gap, Hoop, HoopArt, Rules, Story, TakeHome } from './Sections';
+import { Gap, Hoop, HoopArt, Rules, Story, TakeHome } from './Sections';
 
 function Home() {
   const [error, setError] = useState('');
@@ -20,23 +20,15 @@ function Home() {
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setError(''), 7000);
   };
-  const still = mode.value === 'still';
-  useEffect(() => {
-    document.documentElement.classList.toggle('is-still', still);
-  }, [still]);
 
   return (
     <>
       <a class="skip" href="#practice">Skip to the practice court</a>
-      <header class="nav">
-        <a class="nav-brand" href="/gym.html"><Mark /> <span>SVG Animator</span></a>
-        <nav aria-label="Main">
-          <a href="#practice"><Stretch>Practice</Stretch></a>
-          <a href="#moves"><Stretch>Moves</Stretch></a>
-          <a href="/documentation.html"><Stretch>Docs</Stretch></a>
-          <a class="paint-btn is-ink is-small" href={EDITOR_URL}><Stretch>Editor</Stretch></a>
-        </nav>
-      </header>
+      <Header>
+        <a href="#practice"><Stretch>Practice</Stretch></a>
+        <a href="#moves"><Stretch>Moves</Stretch></a>
+        <a href={URLS.docs}><Stretch>Playbook</Stretch></a>
+      </Header>
       <main>
         <Rail />
         <Hero onError={fail} />
@@ -52,10 +44,7 @@ function Home() {
         <Hoop onError={fail} />
       </main>
       <Footer />
-      <button class="freeze" aria-pressed={still} onClick={() => (mode.value = still ? 'free' : 'still')}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">{still ? <path d="M7 4L20 12L7 20Z" /> : <path d="M6 5H10V19H6ZM14 5H18V19H14Z" />}</svg>
-        <span>{still ? 'Unfreeze' : 'Freeze'}</span>
-      </button>
+      <Freeze />
       <div class="notice" role="status">{error && <p>{error}</p>}</div>
       {dragging && (
         <div class="drop-over" aria-hidden="true">

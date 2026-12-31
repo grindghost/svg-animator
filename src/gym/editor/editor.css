@@ -319,6 +319,13 @@ button:is(:hover:not(:disabled), :focus-visible) > .stretch > .stretch-text {
   outline-offset: 3px;
 }
 
+/* The name gives way before the Export button does. */
+@media (max-width: 960px) {
+  .gym .topbar .brand span {
+    display: none;
+  }
+}
+
 @media (max-width: 760px) {
   .gym .topbar .stretch,
   .gym .brand > span {

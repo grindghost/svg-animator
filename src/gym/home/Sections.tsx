@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { docVersion, doc } from '@/state/editor';
 import { serializeDocument } from '@/io/serialize';
 import { EDITOR_URL, openFileInEditor, pickFile } from '../handoff';
-import { Mark, Stretch } from '../Mark';
+import { Stretch } from '../Mark';
 import { C, type Athlete } from '../art/roster';
 import { mode } from '../motion';
 import { Figure } from './Figure';
@@ -196,7 +196,7 @@ export function Story() {
       <p class="story-text">
         That was the problem with static diagrams, for a graphic designer who builds online courses at a university. Ninety percent of the SVG work was adding a small bounce or a gentle pulse so students would look at the right thing, typed by hand at 2&nbsp;a.m. This tool replaced the typing.
       </p>
-      <a class="floor-link" href="/origin-story.html"><Stretch>Read the origin story</Stretch></a>
+      <a class="floor-link" href="/gym-story.html"><Stretch>Read the origin story</Stretch></a>
     </section>
   );
 }
@@ -235,30 +235,3 @@ export const HoopArt = () => (
     <circle class="rim" r="116" fill="none" stroke="#ff7a3d" stroke-width="16" />
   </svg>
 );
-
-// ---------- Footer ----------
-
-export function Footer() {
-  return (
-    <footer class="foot">
-      <div class="foot-brand">
-        <Mark size={52} />
-        <p>SVG Animator</p>
-      </div>
-      <nav aria-label="Site">
-        <a href={EDITOR_URL}>Editor</a>
-        <a href="/documentation.html">Documentation</a>
-        <a href="/tools.html">Tools and resources</a>
-        <a href="/articles.html">Articles</a>
-        <a href="/origin-story.html">Origin story</a>
-      </nav>
-      <nav aria-label="Contact and legal">
-        <a href="mailto:contact@svg-animator.com">Contact</a>
-        <a href="https://buymeacoffee.com/cwz3xh98n" target="_blank" rel="noopener noreferrer">Buy me a coffee</a>
-        <a href="/privacy-policy.html">Privacy policy</a>
-        <a href="/terms-of-service.html">Terms of service</a>
-        <a href="/editor.html">Previous editor (v1)</a>
-      </nav>
-    </footer>
-  );
-}
