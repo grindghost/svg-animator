@@ -2,8 +2,9 @@ import { doc, docVersion } from '@/state/editor';
 import { keyObject, scope, selection } from '@/state/selection';
 import { view } from '@/state/view';
 import { framePoint, gesture, guides, hoverId, marquee, radiusDrag, rotation, selectionFrame } from '@/canvas/interaction';
-import { canvasQuad, elementToCanvas, localBox } from '@/canvas/stage';
-import { CORNERS, radiusHandle, readRadius } from '@/core/corner-radius';
+import { canvasQuad, elementToCanvas } from '@/canvas/stage';
+import { CORNERS, radiusHandle } from '@/core/corner-radius';
+import { roundedShape } from '@/canvas/corners';
 import { clipOwner, clipShapesOf } from '@/core/clip';
 import { shapePathData } from '@/core/shape-path';
 import { apply } from '@/core/geometry';
@@ -42,18 +43,17 @@ function handleCursor(h: Handle, angle: number, kind: CursorKind = isCorner(h) ?
  * selection outlines, transform handles, marquee and snap guides.
  * It never lives inside the document.
  */
-/** Round-corner handles of a single selected rect, in canvas px (none when it is too small on screen). */
+/** Round-corner handles of a selected rect (or rounded path), in canvas px (none when it is too small on screen). */
 function radiusHandles(id: NodeId): { id: NodeId; corner: (typeof CORNERS)[number]; at: Point }[] {
-  if (!doc.has(id) || doc.element(id).tag !== 'rect') return [];
+  const shape = roundedShape(id);
   const m = elementToCanvas(id);
-  const box = localBox(id);
-  if (!m || !box) return [];
+  if (!shape || !m) return [];
+  const { box, radii } = shape;
   const sx = Math.hypot(m.a, m.b);
   const sy = Math.hypot(m.c, m.d);
   if (box.width * sx < 40 || box.height * sy < 40) return [];
-  const { rx } = readRadius(doc.element(id).attrs, box);
   const min = 12 / Math.min(sx, sy);
-  return CORNERS.map((corner) => ({ id, corner, at: apply(m, radiusHandle(box, corner, rx, min)) }));
+  return CORNERS.map((corner) => ({ id, corner, at: apply(m, radiusHandle(box, corner, radii[corner], min)) }));
 }
 
 /**

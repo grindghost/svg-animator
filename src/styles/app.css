@@ -13,6 +13,10 @@
   --accent: #5b5bf0;
   --accent-soft: #e8e8fd;
   --accent-text: #ffffff;
+  /* Animation families, readable on light and dark surfaces. */
+  --thumb-emphasis: #ef5f7c;
+  --thumb-motion: #6f6ff2;
+  --thumb-effects: #1fae9c;
   --shadow: 0 1px 2px rgb(16 24 40 / 0.06), 0 8px 24px rgb(16 24 40 / 0.08);
   --radius: 12px;
   --radius-sm: 8px;
@@ -270,7 +274,50 @@ button {
 }
 
 .panel-close {
-  font-size: 18px;
+  padding: 0;
+  color: var(--muted);
+}
+
+.panel-close:hover {
+  color: var(--text);
+}
+
+/* Hidden side panel: a tab stuck to the window edge brings it back. */
+.edge-tab {
+  position: absolute;
+  top: 50%;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: width 0.12s, color 0.12s;
+}
+
+.edge-tab:hover,
+.edge-tab:focus-visible {
+  width: 26px;
+  color: var(--accent);
+  outline: none;
+}
+
+.edge-tab-left {
+  left: 0;
+  border-left: 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.edge-tab-right {
+  right: 0;
+  border-right: 0;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
 }
 
 .panel-body {
@@ -1776,6 +1823,79 @@ button.layer-twisty:hover {
   transform: rotate(90deg);
 }
 
+/* Reorder by drag and drop: grip, the card being dragged, and a line where it lands. */
+.anim-card {
+  position: relative;
+}
+
+.anim-head[draggable='true'] {
+  cursor: grab;
+}
+
+.anim-grip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  margin-left: 6px;
+  margin-right: -6px;
+  color: var(--muted);
+  opacity: 0.45;
+  transition: opacity 0.12s;
+}
+
+.anim-card:hover .anim-grip {
+  opacity: 1;
+}
+
+.anim-card.is-dragging {
+  opacity: 0.4;
+}
+
+.anim-card.is-drop-before::before,
+.anim-card.is-drop-after::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.anim-card.is-drop-before::before {
+  top: -5px;
+}
+
+.anim-card.is-drop-after::after {
+  bottom: -5px;
+}
+
+/* Muted: still in the stack, not played or exported. */
+.anim-card.is-muted .anim-name,
+.anim-card.is-muted .anim-chevron {
+  opacity: 0.45;
+}
+
+.anim-card.is-muted .anim-name {
+  text-decoration: line-through;
+}
+
+.anim-card.is-muted .anim-summary {
+  color: var(--accent);
+  font-style: italic;
+}
+
+.anim-card.is-muted .anim-actions {
+  opacity: 1;
+}
+
+.icon-btn.tiny.is-on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .anim-name {
   font-weight: 600;
   white-space: nowrap;
@@ -1914,6 +2034,48 @@ button.layer-twisty:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.anim-pick {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-left: 6px;
+}
+
+.anim-pick-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Animated dot before an animation's name: a preview, colored by family. */
+.anim-thumb {
+  display: block;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--accent);
+  pointer-events: none;
+}
+
+.anim-thumb > svg {
+  display: block;
+}
+
+.anim-thumb.is-emphasis {
+  color: var(--thumb-emphasis);
+}
+
+.anim-thumb.is-motion {
+  color: var(--thumb-motion);
+}
+
+.anim-thumb.is-effects {
+  color: var(--thumb-effects);
+}
+
+.anim-card.is-muted .anim-thumb {
+  opacity: 0.35;
 }
 
 .anim-pick:hover,
@@ -2430,4 +2592,305 @@ button.layer-twisty:hover {
 
 .code-value {
   color: light-dark(#b4410f, #f0a36b);
+}
+
+/* ---------- Colors panel ---------- */
+
+.panel-colors {
+  right: var(--gap);
+  width: 296px;
+  z-index: 11;
+}
+
+.panel-colors.beside-inspector {
+  right: calc(var(--gap) * 2 + var(--inspector-w));
+}
+
+.colors-body {
+  overflow-y: auto;
+  padding-bottom: 16px;
+}
+
+.colors-pad {
+  padding: 4px 14px 8px;
+}
+
+.colors-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.colors-controls .segmented button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.role-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.role-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.role-chip:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.role-chip.is-on {
+  border-color: transparent;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.role-chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.role-chip-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+/* Wheel */
+
+.colors-wheel-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 14px 6px;
+}
+
+.cw {
+  width: 232px;
+  max-width: 100%;
+  aspect-ratio: 1;
+}
+
+.cw-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.cw.is-dragging .cw-svg {
+  cursor: grabbing;
+}
+
+.cw-rim {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.cw-ring {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.35);
+  stroke-dasharray: 2 3;
+  pointer-events: none;
+}
+
+.cw-spoke {
+  stroke: rgb(255 255 255 / 0.55);
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+.cw-spoke.is-picked {
+  stroke: #fff;
+  stroke-width: 1.6;
+}
+
+.cw-center {
+  fill: #fff;
+  stroke: rgb(0 0 0 / 0.25);
+  pointer-events: none;
+}
+
+.cw-dot {
+  stroke: #fff;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 0.35));
+  cursor: grab;
+}
+
+.cw-dot.is-picked {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  paint-order: stroke;
+}
+
+.cw-dot.is-dragged {
+  cursor: grabbing;
+}
+
+.cw-link {
+  position: absolute;
+  top: 2px;
+  right: 14px;
+  color: var(--muted);
+}
+
+.cw-link.is-on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.cw-help {
+  text-align: center;
+  font-size: 11.5px;
+}
+
+/* Swatches */
+
+.sw-sort {
+  height: 24px;
+  width: auto;
+  max-width: 132px;
+  font-size: 11.5px;
+}
+
+.sw-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(30px, 1fr));
+  gap: 5px;
+}
+
+.sw-grid.is-small {
+  grid-template-columns: repeat(auto-fill, minmax(22px, 1fr));
+  gap: 4px;
+}
+
+.sw-cell {
+  position: relative;
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.14);
+  cursor: pointer;
+  transition: transform 80ms ease;
+}
+
+.sw-cell:hover {
+  transform: scale(1.08);
+}
+
+.sw-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.sw-cell.is-picked {
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.14), 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
+.sw-cell.is-drop {
+  transform: scale(1.15);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text);
+}
+
+.sw-count {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 0.45);
+  color: #fff;
+  font-size: 9px;
+  line-height: 13px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sw-cell:hover .sw-count,
+.sw-cell.is-picked .sw-count {
+  opacity: 1;
+}
+
+.sw-editor,
+.sw-multi,
+.sw-replace {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sw-editor {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.sw-editor-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sw-editor-row .paint {
+  flex: 1;
+  min-width: 0;
+}
+
+.sw-editor-info {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sw-editor .btn,
+.sw-multi .btn {
+  padding: 0 6px;
+  white-space: nowrap;
+}
+
+.sw-editor-meta {
+  flex: none;
+  color: var(--muted);
+  font: 10.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.sw-multi .btn-ghost {
+  align-self: flex-start;
+}
+
+.sw-merge-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.sw-merge-pair {
+  display: inline-flex;
+  overflow: hidden;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.14);
+}
+
+.sw-merge-pair span {
+  width: 11px;
+  height: 16px;
 }

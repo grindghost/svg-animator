@@ -35,7 +35,7 @@ export function Panel({ side, title, children }: { side: 'left' | 'right'; title
           aria-label={`Hide ${title} panel`}
           onClick={() => togglePanel(which)}
         >
-          {side === 'left' ? '‹' : '›'}
+          <Icon name={side === 'left' ? 'panel-left' : 'panel-right'} size={18} />
         </button>
       </header>
       <div class="panel-body">{children}</div>

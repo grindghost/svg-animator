@@ -55,3 +55,60 @@ export function radiusHandle(box: Rect, c: Corner, r: number, minOffset: number)
 export function radiusAttrs(r: number, format: (v: number) => string): Record<string, string | null> {
   return r > 0 ? { rx: format(r), ry: null } : { rx: null, ry: null };
 }
+
+// ---------- One radius per corner ----------
+//
+// A <rect> only rounds its four corners alike. A rect with different corners
+// becomes a <path> that remembers its box and radii in `data-sa-corners`
+// ("x y width height nw ne se sw"), so its handles keep working. Once its
+// outline is edited some other way, it is a plain path again.
+
+export type Radii = Record<Corner, number>;
+export const CORNERS_ATTR = 'data-sa-corners';
+
+const f = (v: number) => String(Math.round(v * 1000) / 1000);
+
+export const uniformRadii = (r: number): Radii => ({ nw: r, ne: r, se: r, sw: r });
+
+export const sameRadii = (r: Radii) => r.nw === r.ne && r.ne === r.se && r.se === r.sw;
+
+/** Each radius between 0 and half the shorter side (so corners never overlap). */
+export function clampRadii(box: Rect, r: Radii): Radii {
+  const max = maxRadius(box);
+  const c = (v: number) => Math.min(max, Math.max(0, v));
+  return { nw: c(r.nw), ne: c(r.ne), se: c(r.se), sw: c(r.sw) };
+}
+
+/** Outline of a rect with its own radius at each corner (circular arcs, clockwise from the top left). */
+export function roundedRectPath(box: Rect, radii: Radii): string {
+  const { x, y, width: w, height: h } = box;
+  const { nw, ne, se, sw } = clampRadii(box, radii);
+  const arc = (r: number, ex: number, ey: number) => (r > 0 ? `A${f(r)} ${f(r)} 0 0 1 ${f(ex)} ${f(ey)}` : '');
+  return (
+    `M${f(x + nw)} ${f(y)}H${f(x + w - ne)}${arc(ne, x + w, y + ne)}` +
+    `V${f(y + h - se)}${arc(se, x + w - se, y + h)}` +
+    `H${f(x + sw)}${arc(sw, x, y + h - sw)}` +
+    `V${f(y + nw)}${arc(nw, x + nw, y)}Z`
+  );
+}
+
+/** Box and radii of a path made by `cornerPathAttrs`, or null (any other element, or an outline edited since). */
+export function readCornerPath(el: { tag: string; attrs: Readonly<Record<string, string>> }): { box: Rect; radii: Radii } | null {
+  if (el.tag !== 'path') return null;
+  const v = (el.attrs[CORNERS_ATTR] ?? '').trim().split(/\s+/).map(Number);
+  if (v.length !== 8 || !v.every(Number.isFinite)) return null;
+  const [x, y, width, height, nw, ne, se, sw] = v as [number, number, number, number, number, number, number, number];
+  if (width <= 0 || height <= 0) return null;
+  const box = { x, y, width, height };
+  const radii = { nw, ne, se, sw };
+  return (el.attrs.d ?? '').trim() === roundedRectPath(box, radii) ? { box, radii } : null;
+}
+
+/** Path attributes for a rect with one radius per corner. */
+export function cornerPathAttrs(box: Rect, radii: Radii): Record<string, string> {
+  const r = clampRadii(box, radii);
+  return {
+    d: roundedRectPath(box, r),
+    [CORNERS_ATTR]: [box.x, box.y, box.width, box.height, r.nw, r.ne, r.se, r.sw].map(f).join(' '),
+  };
+}

@@ -14,7 +14,8 @@ import { canvasBox, elementToCanvas, localBox, nodeAtEvent, parentToCanvas } fro
 import { artboardEditing, resizedArtboard, setArtboard } from './artboard';
 import { editText, finishPen, penActive, penBackspace, penDown, penHover, placeText, shapeDraw } from './draw';
 
-import { maxRadius, radiusAttrs, radiusFromPoint, type Corner } from '@/core/corner-radius';
+import { clampRadii, maxRadius, radiusFromPoint, uniformRadii, type Corner, type Radii } from '@/core/corner-radius';
+import { roundedShape, setRadii, settleCorners } from './corners';
 import { clipOwner } from '@/core/clip';
 import { anchorAt, anchorDrag, setAnchor } from './anchor';
 import { applyScreenTransform, resizeTransform, rotationAngle, snapBox, snapLines, type Handle } from './transform-ops';
@@ -232,13 +233,17 @@ export function installCanvasInteraction(canvas: HTMLElement, options: { onSpace
     });
   };
 
+  /** Cmd/Ctrl on a selected clip shape: what it clips is resized with it (the clip lives in its space). */
   const startResize = (e: PointerEvent, handle: Handle) => {
-    let targets: TransformTarget[] = [];
+    let shapes: TransformTarget[] = [];
+    let clipped: TransformTarget[] = [];
     let frame: SelectionFrame | null = null;
     let toFrame: Matrix = IDENTITY;
     drag(e, 'resize', {
       begin: () => {
-        targets = captureTargets(selection.value);
+        shapes = captureTargets(selection.value);
+        const owners = selection.value.map((id) => clipOwner(doc, id));
+        clipped = owners.every(Boolean) ? captureTargets([...new Set(owners as NodeId[])]) : [];
         frame = selectionFrame();
         if (frame) toFrame = invert(frame.toCanvas);
         history.begin('Resize');
@@ -248,7 +253,11 @@ export function installCanvasInteraction(canvas: HTMLElement, options: { onSpace
         // Scale along the frame's own axes: the drag measured in frame units.
         const local = applyVector(toFrame, d);
         const s = resizeTransform(frame.box, handle, local, { keepAspect: ev.shiftKey, fromCenter: ev.altKey });
-        transformTargets(targets, multiplyAll(frame.toCanvas, s, toFrame), 'Resize');
+        const m = multiplyAll(frame.toCanvas, s, toFrame);
+        const withContent = clipped.length > 0 && (ev.metaKey || ev.ctrlKey);
+        // The targets left out go back to where they started.
+        transformTargets(withContent ? clipped : shapes, m, 'Resize');
+        if (clipped.length) transformTargets(withContent ? shapes : clipped, IDENTITY, 'Resize');
       },
       end: (moved) => {
         if (moved && history.inTransaction) history.commit();
@@ -288,37 +297,51 @@ export function installCanvasInteraction(canvas: HTMLElement, options: { onSpace
     }, 0);
   };
 
-  /** Drag a corner's radius handle: every selected rect takes the same radius. */
+  /**
+   * Drag a corner's radius handle: every selected rounded shape takes the
+   * same radius. Alt: only this corner of this shape.
+   */
   const startRadius = (e: PointerEvent, corner: Corner, id: NodeId) => {
-    if (!doc.has(id) || doc.element(id).tag !== 'rect') return;
+    const grabbed = roundedShape(id);
     const toCanvas = elementToCanvas(id);
-    const box = localBox(id);
-    if (!toCanvas || !box) return;
-    const rects = selection.value.filter((s) => doc.has(s) && doc.element(s).tag === 'rect');
-    const limits = new Map(rects.map((r) => [r, localBox(r)]));
+    if (!grabbed || !toCanvas) return;
     const toLocal = invert(toCanvas);
     const start = local(e);
-    // Round to what one screen pixel is worth in the rect's units.
+    // Round to what one screen pixel is worth in the shape's units.
     const unit = 1 / (Math.hypot(toCanvas.a, toCanvas.b) || 1);
     const step = unit >= 1 ? 1 : unit >= 0.1 ? 0.1 : 0.01;
-    const format = (v: number) => String(Math.round(v * 100) / 100);
+    let ids: NodeId[] = [];
+    let single = e.altKey;
+    const label = 'Corner radius';
+    const apply1 = (rid: NodeId, radii: Radii) => setRadii(rid, radii, label, false);
     drag(e, 'radius', {
-      begin: () => history.begin('Corner radius'),
+      begin: () => history.begin(label),
       move: (d, ev) => {
+        if (!ids.length) {
+          single ||= ev.altKey;
+          ids = single ? [id] : selection.value.filter((s) => roundedShape(s));
+          if (!ids.includes(id)) ids.push(id);
+        }
         const p = { x: start.x + d.x, y: start.y + d.y };
-        let r = Math.round(radiusFromPoint(box, corner, apply(toLocal, p)) / step) * step;
+        let r = Math.round(radiusFromPoint(grabbed.box, corner, apply(toLocal, p)) / step) * step;
         // Shift: steps of 5 units.
         if (ev.shiftKey) r = Math.round(r / 5) * 5;
-        const patches = new Map(rects.map((rid) => {
-          const b = limits.get(rid);
-          return [rid, radiusAttrs(b ? Math.min(r, maxRadius(b)) : r, format)] as const;
-        }));
-        history.execute(new SetAttrsCommand(doc, patches, 'Corner radius'));
-        radiusDrag.value = { at: p, r };
+        const patches = new Map<NodeId, Record<string, string | null>>();
+        for (const rid of ids) {
+          const shape = roundedShape(rid);
+          if (!shape) continue;
+          const radii = single ? { ...grabbed.radii, [corner]: r } : uniformRadii(r);
+          const patch = apply1(rid, clampRadii(shape.box, radii));
+          if (patch) patches.set(rid, patch);
+        }
+        if (patches.size) history.execute(new SetAttrsCommand(doc, patches, label));
+        radiusDrag.value = { at: p, r: Math.min(r, maxRadius(grabbed.box)) };
       },
       end: (moved) => {
         radiusDrag.value = null;
-        if (moved && history.inTransaction) history.commit();
+        if (!moved || !history.inTransaction) return;
+        for (const rid of ids) settleCorners(rid, label);
+        history.commit();
       },
       abort: () => {
         radiusDrag.value = null;

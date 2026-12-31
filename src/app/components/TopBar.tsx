@@ -3,6 +3,7 @@ import { closeDocument, exportSvg, pickFiles } from '../actions';
 import { Icon } from './Icon';
 import { isDark, toggleTheme } from '@/state/theme';
 import { hasAnimations, playing, togglePlay } from '../animation';
+import { colorsOpen, toggleColors } from '../palette';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 const MOD = isMac ? '⌘' : 'Ctrl+';
@@ -46,6 +47,15 @@ export function TopBar() {
           onClick={() => togglePanel('inspector')}
         >
           <Icon name="sliders" />
+        </button>
+        <button
+          class="icon-btn"
+          aria-pressed={colorsOpen.value}
+          disabled={!hasDoc}
+          title="Colors: every color of the document"
+          onClick={toggleColors}
+        >
+          <Icon name="palette" />
         </button>
         <button
           class="icon-btn"

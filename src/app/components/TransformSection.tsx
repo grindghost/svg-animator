@@ -4,8 +4,8 @@ import type { NodeId } from '@/core/model';
 import type { TransformKey } from '@/core/transform-props';
 import { doc, history } from '@/state/editor';
 import { SetAttrsCommand } from '@/core/commands';
-import { maxRadius, radiusAttrs, readRadius } from '@/core/corner-radius';
-import { localBox } from '@/canvas/stage';
+import { clampRadii, maxRadius, uniformRadii } from '@/core/corner-radius';
+import { roundedShape, setRadii } from '@/canvas/corners';
 import { selectionProps, setSelectionProp } from '../transform';
 import { NumberInput, Section, SliderField } from './Fields';
 
@@ -102,28 +102,32 @@ export function TransformSection({ ids }: { ids: readonly NodeId[] }) {
           </div>
         </div>
       )}
-      {ids.length > 0 && ids.every((id) => doc.has(id) && doc.element(id).tag === 'rect') && <CornerRadiusField ids={ids} />}
+      {ids.length > 0 && ids.every((id) => roundedShape(id)) && <CornerRadiusField ids={ids} />}
     </Section>
   );
 }
 
 /** Rounded corners of the selected rects (the same as dragging their corner dots on the canvas). */
 function CornerRadiusField({ ids }: { ids: readonly NodeId[] }) {
-  const rects = ids.flatMap((id) => {
-    const box = localBox(id);
-    return box ? [{ id, box, r: Math.max(...Object.values(readRadius(doc.element(id).attrs, box))) }] : [];
+  const shapes = ids.flatMap((id) => {
+    const shape = roundedShape(id);
+    return shape ? [{ id, ...shape, r: Math.max(...Object.values(shape.radii)) }] : [];
   });
-  if (!rects.length) return null;
-  const max = Math.max(...rects.map((x) => maxRadius(x.box)));
-  const fmt = (v: number) => String(Math.round(v * 100) / 100);
+  if (!shapes.length) return null;
+  const max = Math.max(...shapes.map((x) => maxRadius(x.box)));
   const set = (v: number) =>
-    history.execute(
-      new SetAttrsCommand(doc, new Map(rects.map((x) => [x.id, radiusAttrs(Math.min(maxRadius(x.box), Math.max(0, v)), fmt)])), 'Corner radius'),
-    );
+    history.transact('Corner radius', () => {
+      const patches = new Map<NodeId, Record<string, string | null>>();
+      for (const x of shapes) {
+        const patch = setRadii(x.id, clampRadii(x.box, uniformRadii(v)), 'Corner radius');
+        if (patch) patches.set(x.id, patch);
+      }
+      if (patches.size) history.execute(new SetAttrsCommand(doc, patches, 'Corner radius'));
+    });
   return (
     <SliderField
       label="Corner radius"
-      value={Math.round(rects[0]!.r * 100) / 100}
+      value={Math.round(shapes[0]!.r * 100) / 100}
       min={0}
       max={Math.max(1, Math.floor(max * 100) / 100)}
       step={max > 20 ? 1 : 0.1}

@@ -523,6 +523,8 @@ export function normalizeAnimation(raw: AnimationSpec): AnimationSpec {
     const clamp = (v: unknown) => Math.min(10, Math.max(-10, Number(v)));
     spec.anchor = { x: clamp((a as { x: unknown }).x), y: clamp((a as { y: unknown }).y) };
   } else delete spec.anchor;
+  if (raw.muted === true) spec.muted = true;
+  else delete spec.muted;
   const def = animationDef(spec.type);
   if (!def) return spec;
   let params = spec.params;

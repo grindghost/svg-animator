@@ -105,6 +105,25 @@ export function canvasQuad(id: NodeId): Point[] | null {
  * The element's bounds in its parent's user space: its geometry box through
  * its own `transform`. Animation pivots are computed from it.
  */
+/**
+ * How far an element paints outside its geometry, in its parent's units:
+ * half its stroke (whole stroke and more with corners and line ends), and
+ * whatever its own filter adds (`filterExtent`, in its own units).
+ */
+export function paintBleed(id: NodeId, filterExtent: number): number {
+  const el = graphics(id);
+  if (!el) return filterExtent;
+  const style = getComputedStyle(el);
+  const width = style.stroke && style.stroke !== 'none' ? parseFloat(style.strokeWidth) || 0 : 0;
+  const ends = ['markerStart', 'markerMid', 'markerEnd'].some((k) => {
+    const v = style[k as 'markerStart'];
+    return v && v !== 'none';
+  });
+  const own = parseTransform(doc.element(id).attrs.transform);
+  const scale = Math.sqrt(Math.abs(own.a * own.d - own.b * own.c)) || 1;
+  return (width * (ends ? 4 : 2) + filterExtent) * scale;
+}
+
 export function parentSpaceBox(id: NodeId): Rect | null {
   const el = graphics(id);
   if (!el) return null;

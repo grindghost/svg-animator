@@ -1,11 +1,12 @@
 /** Inspector section: the animations of the selected element, with their settings. */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { AnimationThumb } from './AnimationThumb';
 import { Section, SegmentedField, SelectField, SliderField, ToggleField } from './Fields';
 import { animationDef, ANIMATIONS, GROUPS, usesAnchor, withDefaults, type AnimationDef, type ParamDef } from '@/anim/catalog';
 import { ANCHOR_POINTS, anchorOf, editingAnimation, setAnchor } from '@/canvas/anchor';
 import type { AnimationSpec, NodeId } from '@/core/model';
 import { doc, history } from '@/state/editor';
-import { addAnimation, moveAnimation, pickerRequest, playing, previewAnimation, removeAnimation, startPreview, stopPreview, togglePlay, updateAnimation } from '../animation';
+import { addAnimation, moveAnimation, pickerRequest, playing, previewAnimation, removeAnimation, reorderAnimation, startPreview, stopPreview, toggleMuted, togglePlay, updateAnimation } from '../animation';
 
 const REPEATS: [number, string][] = [[0, 'Forever'], [1, 'Once'], [2, '2 times'], [3, '3 times'], [5, '5 times'], [10, '10 times']];
 
@@ -102,31 +103,98 @@ function summary(spec: AnimationSpec): string {
   return `${spec.duration}s · ${repeat}${delay}`;
 }
 
-function AnimationCard({ nodeId, spec, index, count, open, toggle }: { nodeId: NodeId; spec: AnimationSpec; index: number; count: number; open: boolean; toggle: () => void }) {
+/** Insertion index (0..n) for a pointer over card `i`: before it on its top half, after it below. */
+function insertionAt(e: DragEvent, i: number): number {
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  return e.clientY < r.top + r.height / 2 ? i : i + 1;
+}
+
+/** Where a dragged card would land: before or after this one. */
+type DropSide = 'before' | 'after' | null;
+
+interface CardDrag {
+  draggable: boolean;
+  dragging: boolean;
+  drop: DropSide;
+  onDragStart: (e: DragEvent) => void;
+  onDragEnd: () => void;
+  onDragOver: (e: DragEvent) => void;
+  onDrop: (e: DragEvent) => void;
+}
+
+const GripIcon = () => (
+  <svg width="10" height="14" viewBox="0 0 10 14" aria-hidden="true">
+    {[3, 7, 11].map((y) => (
+      <g key={y}>
+        <circle cx="3" cy={y} r="1.2" fill="currentColor" />
+        <circle cx="7" cy={y} r="1.2" fill="currentColor" />
+      </g>
+    ))}
+  </svg>
+);
+
+/** Two bars while it plays (click to mute), a crossed play sign while muted. */
+const MuteIcon = ({ muted }: { muted: boolean }) => (
+  <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    {muted ? (
+      <>
+        <path d="M3.5 2.5v7l6-3.5z" />
+        <path d="M1.5 1.5l9 9" />
+      </>
+    ) : (
+      <path d="M4 2.5v7M8 2.5v7" />
+    )}
+  </svg>
+);
+
+function AnimationCard({ nodeId, spec, index, count, open, toggle, drag }: { nodeId: NodeId; spec: AnimationSpec; index: number; count: number; open: boolean; toggle: () => void; drag: CardDrag }) {
   const def = animationDef(spec.type);
   const name = def?.label ?? spec.type;
   const update = (patch: Partial<AnimationSpec>, label: string) => updateAnimation(nodeId, spec.id, patch, label);
+  const muted = !!spec.muted;
+  const cls = ['anim-card', open && 'is-open', muted && 'is-muted', drag.dragging && 'is-dragging', drag.drop && `is-drop-${drag.drop}`].filter(Boolean).join(' ');
   return (
-    <div class={`anim-card${open ? ' is-open' : ''}`}>
-      <div class="anim-head">
-        <button class="anim-title" aria-expanded={open} onClick={toggle}>
+    <div class={cls} onDragOver={drag.onDragOver} onDrop={drag.onDrop}>
+      <div class="anim-head" draggable={drag.draggable} onDragStart={drag.onDragStart} onDragEnd={drag.onDragEnd}>
+        {drag.draggable && (
+          <span class="anim-grip" title="Drag to reorder" aria-hidden="true">
+            <GripIcon />
+          </span>
+        )}
+        <button
+          class="anim-title"
+          aria-expanded={open}
+          title={count > 1 ? 'Alt+↑ / Alt+↓ to reorder' : undefined}
+          onClick={toggle}
+          onKeyDown={(e) => {
+            if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const delta = e.key === 'ArrowUp' ? -1 : 1;
+            if (index + delta < 0 || index + delta >= count) return;
+            moveAnimation(nodeId, spec.id, delta);
+            // Keep the focus on the card that moved.
+            const id = spec.id;
+            requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-anim="${id}"] .anim-title`)?.focus());
+          }}
+        >
           <svg class="anim-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
             <path d="M4.5 2.5L8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
           </svg>
+          <AnimationThumb spec={spec} />
           <span class="anim-name">{name}</span>
-          <span class="anim-summary">{summary(spec)}</span>
+          <span class="anim-summary">{muted ? 'muted' : summary(spec)}</span>
         </button>
         <span class="anim-actions">
-          {count > 1 && (
-            <>
-              <button class="icon-btn tiny" title="Move up (applied first)" aria-label={`Move ${name} up`} disabled={index === 0} onClick={() => moveAnimation(nodeId, spec.id, -1)}>
-                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 9.5v-7M3 5.5l3-3 3 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              </button>
-              <button class="icon-btn tiny" title="Move down" aria-label={`Move ${name} down`} disabled={index === count - 1} onClick={() => moveAnimation(nodeId, spec.id, 1)}>
-                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 2.5v7M3 6.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              </button>
-            </>
-          )}
+          <button
+            class={`icon-btn tiny${muted ? ' is-on' : ''}`}
+            title={muted ? 'Unmute: play and export it again' : 'Mute: keep it, but don\'t play or export it'}
+            aria-label={muted ? `Unmute ${name}` : `Mute ${name}`}
+            aria-pressed={muted}
+            onClick={() => toggleMuted(nodeId, spec.id)}
+          >
+            <MuteIcon muted={muted} />
+          </button>
           <button class="icon-btn tiny danger" title="Remove animation" aria-label={`Remove ${name}`} onClick={() => removeAnimation(nodeId, spec.id)}>
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" /></svg>
           </button>
@@ -233,7 +301,8 @@ function AddAnimation({ ids, onAdded, startOpen = false }: { ids: readonly NodeI
                     onMouseEnter={() => startPreview(ids, a.type)}
                     onClick={() => add(a.type)}
                   >
-                    {a.label}
+                    <AnimationThumb type={a.type} />
+                    <span class="anim-pick-label">{a.label}</span>
                   </button>
                 ))}
               </div>
@@ -253,6 +322,8 @@ function openCard(openId: string | null, anims: readonly AnimationSpec[]): strin
 
 export function AnimationSection({ ids }: { ids: readonly NodeId[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [drop, setDrop] = useState<number | null>(null);
   // The open card's origin is drawn on the canvas.
   const single = ids.length === 1 ? ids[0]! : null;
   const shown = single ? openCard(openId, doc.animationsOf(single)) : null;
@@ -273,6 +344,39 @@ export function AnimationSection({ ids }: { ids: readonly NodeId[] }) {
   const id = ids[0]!;
   const anims = doc.animationsOf(id);
   const open = shown;
+  const from = dragId ? anims.findIndex((a) => a.id === dragId) : -1;
+  /** Drag and drop handlers of one card; `drop` is an insertion index in the list (0..n). */
+  const cardDrag = (animationId: string, i: number): CardDrag => ({
+    draggable: anims.length > 1,
+    dragging: dragId === animationId,
+    // No indicator where the card would not move.
+    drop: drop === null || from < 0 || drop === from || drop === from + 1 ? null : drop === i ? 'before' : drop === i + 1 && i === anims.length - 1 ? 'after' : null,
+    onDragStart: (e) => {
+      setDragId(animationId);
+      e.dataTransfer?.setData('application/x-svg-animator-animation', animationId);
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+      const card = (e.currentTarget as HTMLElement).closest('.anim-card');
+      if (card && e.dataTransfer) e.dataTransfer.setDragImage(card, 20, 20);
+    },
+    onDragEnd: () => {
+      setDragId(null);
+      setDrop(null);
+    },
+    onDragOver: (e) => {
+      if (!dragId) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+      setDrop(insertionAt(e, i));
+    },
+    onDrop: (e) => {
+      e.preventDefault();
+      // From the event, not state: the last dragover may not have rendered yet.
+      const at = insertionAt(e, i);
+      if (dragId && from >= 0) reorderAnimation(id, dragId, at > from ? at - 1 : at);
+      setDragId(null);
+      setDrop(null);
+    },
+  });
   return (
     <Section
       title="Animations"
@@ -286,14 +390,26 @@ export function AnimationSection({ ids }: { ids: readonly NodeId[] }) {
       }
     >
       {anims.length > 0 && (
-        <div class="anim-list">
+        <div class="anim-list" onDragLeave={(e) => {
+          if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setDrop(null);
+        }}>
           {anims.map((a, i) => (
-            <AnimationCard key={a.id} nodeId={id} spec={a} index={i} count={anims.length} open={open === a.id} toggle={() => setOpenId(open === a.id ? '' : a.id)} />
+            <div key={a.id} data-anim={a.id}>
+              <AnimationCard
+                nodeId={id}
+                spec={a}
+                index={i}
+                count={anims.length}
+                open={open === a.id}
+                toggle={() => setOpenId(open === a.id ? '' : a.id)}
+                drag={cardDrag(a.id, i)}
+              />
+            </div>
           ))}
         </div>
       )}
       <AddAnimation key={`${id}:${anims.length === 0}`} ids={ids} onAdded={setOpenId} startOpen={anims.length === 0} />
-      {anims.length > 1 && <p class="fld-help">Animations stack: the first one wraps the others.</p>}
+      {anims.length > 1 && <p class="fld-help">Animations stack: the first one wraps the others. Drag a card to reorder.</p>}
     </Section>
   );
 }

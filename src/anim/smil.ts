@@ -22,6 +22,17 @@ export interface AnimationContext {
   uid: () => string;
   /** Animate the element itself instead of wrapping it (inside <clipPath>, where groups aren't allowed). */
   direct?: boolean;
+  /**
+   * How far the element paints outside `box`, in the same units: stroke,
+   * drop shadow, its own filters. Filter regions must hold it, or the paint
+   * is cut off (and a displacement smears the cut edges).
+   */
+  bleed?: number;
+}
+
+/** What a filter wrapper must hold beyond the box: bleed plus what the inner animations add. */
+interface RenderContext extends AnimationContext {
+  reach?: number;
 }
 
 export interface AnimationMarkup {
@@ -92,7 +103,7 @@ const constant = (v: string) => `values="${v};${v}" keyTimes="0;1" calcMode="lin
 const NEUTRAL_T: TransformValue = { tx: 0, ty: 0, rotate: 0, sx: 1, sy: 1, skewX: 0, skewY: 0 };
 
 /** One animation's SMIL, split into what goes on its wrapper, inside the element, and in defs. */
-function render(spec: AnimationSpec, ctx: AnimationContext): { wrapperAttrs: string; wrapperSmil: string[]; inside: string[]; defs: string[] } | null {
+function render(spec: AnimationSpec, ctx: RenderContext): { wrapperAttrs: string; wrapperSmil: string[]; inside: string[]; defs: string[]; spacer: string } | null {
   const def = animationDef(spec.type);
   if (!def) return null;
   const effects: Effect[] = def.build(withDefaults(def, spec.params));
@@ -115,10 +126,16 @@ function render(spec: AnimationSpec, ctx: AnimationContext): { wrapperAttrs: str
    * Filter region in the wrapper's units, padded by `margin`. Relative
    * regions collapse on flat shapes (a horizontal line has no height).
    */
+  let spacer = '';
   const region = (margin: number, fallback: string) => {
     if (!box) return fallback;
-    const m = Math.max(margin, 0.1 * Math.max(box.width, box.height));
-    return `filterUnits="userSpaceOnUse" x="${fmt(box.x - m)}" y="${fmt(box.y - m)}" width="${fmt(box.width + 2 * m)}" height="${fmt(box.height + 2 * m)}"`;
+    const m = Math.max(margin, 0.1 * Math.max(box.width, box.height)) + (ctx.reach ?? 0);
+    const r = `x="${fmt(box.x - m)}" y="${fmt(box.y - m)}" width="${fmt(box.width + 2 * m)}" height="${fmt(box.height + 2 * m)}"`;
+    // An invisible rect as big as the region. Chrome sizes a filtered group from
+    // its content at rest: without it, what moves (or a wide shadow) outside
+    // those bounds is cut off and leaves trails.
+    spacer = `<rect ${GEN}="" ${r} fill="#000" fill-opacity="0" pointer-events="none"/>`;
+    return `filterUnits="userSpaceOnUse" ${r}`;
   };
 
   for (const effect of effects) {
@@ -200,7 +217,73 @@ function render(spec: AnimationSpec, ctx: AnimationContext): { wrapperAttrs: str
       }
     }
   }
-  return { wrapperAttrs, wrapperSmil, inside, defs };
+  return { wrapperAttrs, wrapperSmil, inside, defs, spacer };
+}
+
+/** The pivot of an animation: its chosen origin, else the center (or the bottom for bounces). */
+function pivotOf(spec: AnimationSpec, box: Rect, bottom: boolean): { x: number; y: number } {
+  if (spec.anchor) return { x: box.x + spec.anchor.x * box.width, y: box.y + spec.anchor.y * box.height };
+  return { x: box.x + box.width / 2, y: bottom ? box.y + box.height : box.y + box.height / 2 };
+}
+
+/**
+ * How far, at most, an animation moves or spreads what it wraps beyond
+ * `box`, on any side. An estimate on the safe side: corners for transforms,
+ * control points for paths, 3σ for blurs.
+ */
+export function spread(spec: AnimationSpec, box: Rect): number {
+  const def = animationDef(spec.type);
+  if (!def) return 0;
+  const diag = Math.hypot(box.width, box.height);
+  const corners = [
+    { x: box.x, y: box.y }, { x: box.x + box.width, y: box.y },
+    { x: box.x, y: box.y + box.height }, { x: box.x + box.width, y: box.y + box.height },
+  ];
+  let out = 0;
+  for (const effect of def.build(withDefaults(def, spec.params))) {
+    switch (effect.kind) {
+      case 'transform': {
+        const p = pivotOf(spec, box, effect.pivot === 'bottom');
+        for (const k of effect.keys) {
+          const v = { ...NEUTRAL_T, ...k.value };
+          const rad = (v.rotate! * Math.PI) / 180;
+          const cos = Math.cos(rad);
+          const sin = Math.sin(rad);
+          const kx = Math.tan((v.skewX! * Math.PI) / 180);
+          const ky = Math.tan((v.skewY! * Math.PI) / 180);
+          for (const c of corners) {
+            // Same order as the SMIL: translate · rotate · skewX · skewY · scale, around the pivot.
+            let x = (c.x - p.x) * v.sx!;
+            let y = (c.y - p.y) * v.sy!;
+            [x, y] = [x, y + ky * x];
+            [x, y] = [x + kx * y, y];
+            [x, y] = [x * cos - y * sin, x * sin + y * cos];
+            out = Math.max(out, Math.abs(p.x + v.tx! + x - c.x), Math.abs(p.y + v.ty! + y - c.y));
+          }
+        }
+        // Easings may overshoot between keys.
+        out *= 1.25;
+        break;
+      }
+      case 'orbit':
+        out = Math.max(out, effect.radius * 2 + (effect.orient ? diag : 0));
+        break;
+      case 'path': {
+        const p = pivotOf(spec, box, false);
+        const nums = (effect.d.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi) ?? []).map(Number);
+        for (let i = 0; i + 1 < nums.length; i += 2) out = Math.max(out, Math.abs(nums[i]! - p.x), Math.abs(nums[i + 1]! - p.y));
+        if (effect.orient) out += diag;
+        break;
+      }
+      case 'blur':
+        out = Math.max(out, 3 * Math.max(...effect.keys.map((k) => k.value.v)));
+        break;
+      case 'boil':
+        out = Math.max(out, effect.intensity);
+        break;
+    }
+  }
+  return out;
 }
 
 /** SMIL for all animations of one element. The first animation is the outermost. */
@@ -209,8 +292,16 @@ export function animationMarkup(animations: readonly AnimationSpec[], ctx: Anima
   let after = '';
   const inside: string[] = [];
   const defs: string[] = [];
-  for (const spec of animations) {
-    const out = render(spec, ctx);
+  const live = animations.filter((a) => !a.muted); // Muted: kept in the project, absent from the file.
+  // A wrapper holds every animation after it: its filter region must reach as far as they move the paint.
+  const reach: number[] = [];
+  let r = ctx.bleed ?? 0;
+  for (let i = live.length - 1; i >= 0; i--) {
+    reach[i] = r;
+    r += ctx.box ? spread(live[i]!, ctx.box) : 0;
+  }
+  for (const [i, spec] of live.entries()) {
+    const out = render(spec, { ...ctx, reach: reach[i] });
     if (!out) continue;
     defs.push(...out.defs);
     inside.push(...out.inside);
@@ -220,7 +311,7 @@ export function animationMarkup(animations: readonly AnimationSpec[], ctx: Anima
       inside.push(...out.wrapperSmil);
       continue;
     }
-    before += `<g ${GEN}="wrap"${out.wrapperAttrs}>${out.wrapperSmil.join('')}`;
+    before += `<g ${GEN}="wrap"${out.wrapperAttrs}>${out.wrapperSmil.join('')}${out.spacer}`;
     after = `</g>${after}`;
   }
   return { before, after, inside: inside.join(''), defs };

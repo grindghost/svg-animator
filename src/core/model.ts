@@ -56,6 +56,8 @@ export interface AnimationSpec {
    * Missing = the animation's own default (center, or bottom for bounces).
    */
   anchor?: { x: number; y: number };
+  /** Kept in the project but not played or exported. */
+  muted?: boolean;
 }
 
 /** A bookmark to an element ("named destination"). */

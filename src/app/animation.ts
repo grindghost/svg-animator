@@ -6,14 +6,26 @@ import { SetAnimationsCommand } from '@/core/commands';
 import type { AnimationSpec, ElementNode, NodeId } from '@/core/model';
 import { serializeDocument } from '@/io/serialize';
 import { selectionDocument } from '@/canvas/clipboard';
-import { elementToRoot, parentSpaceBox } from '@/canvas/stage';
+import { elementToRoot, paintBleed, parentSpaceBox } from '@/canvas/stage';
+import { readShadow } from './style/shadow';
 import { doc, history, inspectorOpen, notify, togglePanel } from '@/state/editor';
 import { fontStyleMarkup } from '@/text/session';
 
 /** SMIL for one element, measured on the live canvas. */
 export function renderAnimations(node: ElementNode, animations: readonly AnimationSpec[], uid: () => string) {
   const parent = node.parent ? doc.element(node.parent) : null;
-  return animationMarkup(animations, { box: parentSpaceBox(node.id), uid, direct: parent?.tag === 'clipPath' });
+  const box = parentSpaceBox(node.id);
+  return animationMarkup(animations, { box, uid, direct: parent?.tag === 'clipPath', bleed: paintBleed(node.id, filterExtent(node, box)) });
+}
+
+/** How far the element's own filter paints beyond it: its drop shadow, or a guess for a filter from the file. */
+function filterExtent(node: ElementNode, box: { width: number; height: number } | null): number {
+  const filter = node.attrs.filter;
+  if (!filter || filter === 'none') return 0;
+  const { shadow, foreign } = readShadow(node.id);
+  if (shadow) return 3 * shadow.blur + Math.max(Math.abs(shadow.dx), Math.abs(shadow.dy));
+  // Unknown filter: as far as the default filter region (10% each side).
+  return foreign && box ? 0.1 * Math.max(box.width, box.height) : 0;
 }
 
 /** The animated file, exactly as exported. */
@@ -65,7 +77,8 @@ export function selectionSvg(ids: readonly NodeId[], options: { animations?: boo
 /** Canvas shows the exported animation instead of the editable drawing. */
 export const playing = signal(false);
 
-export const hasAnimations = () => doc.animatedNodes().length > 0;
+/** Something would move: at least one animation that isn't muted. */
+export const hasAnimations = () => doc.animatedNodes().some((id) => doc.animationsOf(id).some((a) => !a.muted));
 
 export interface AnimationPreview {
   ids: readonly NodeId[];
@@ -115,6 +128,30 @@ export function moveAnimation(id: NodeId, animationId: string, delta: -1 | 1): v
   if (i < 0 || j < 0 || j >= list.length) return;
   [list[i], list[j]] = [list[j]!, list[i]!];
   setAnimations(id, list, 'Reorder animations');
+}
+
+/** Drag and drop in the stack: put the animation at `to` (index in the list without it). */
+export function reorderAnimation(id: NodeId, animationId: string, to: number): void {
+  const list = [...doc.animationsOf(id)];
+  const from = list.findIndex((a) => a.id === animationId);
+  if (from < 0) return;
+  const [spec] = list.splice(from, 1);
+  const at = Math.max(0, Math.min(list.length, to));
+  if (at === from) return;
+  list.splice(at, 0, spec!);
+  setAnimations(id, list, 'Reorder animations');
+}
+
+export function toggleMuted(id: NodeId, animationId: string): void {
+  const spec = doc.animationsOf(id).find((a) => a.id === animationId);
+  if (!spec) return;
+  const list = doc.animationsOf(id).map((a) => {
+    if (a.id !== animationId) return a;
+    const { muted: _muted, ...rest } = a;
+    return spec.muted ? rest : { ...rest, muted: true };
+  });
+  setAnimations(id, list, spec.muted ? 'Unmute animation' : 'Mute animation');
+  if (!hasAnimations()) playing.value = false;
 }
 
 export function updateAnimation(id: NodeId, animationId: string, patch: Partial<AnimationSpec>, label = 'Change animation'): void {

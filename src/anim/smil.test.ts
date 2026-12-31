@@ -163,3 +163,49 @@ describe('animation origin', () => {
     expect(normalizeAnimation({ ...base, anchor: { x: 'a', y: 1 } as never }).anchor).toBeUndefined();
   });
 });
+
+describe('muted animations', () => {
+  it('are left out of the SMIL, the others still stack', () => {
+    const spin = createAnimation('spin');
+    const fade = { ...createAnimation('fade'), muted: true };
+    const out = animationMarkup([fade, spin], ctx);
+    const dom = parse(out.before + '<rect/>' + out.after);
+    expect(dom.querySelectorAll('[data-sa-generated="wrap"]')).toHaveLength(1);
+    expect(out.before).not.toContain('opacity');
+    expect(animationMarkup([fade], ctx)).toMatchObject({ before: '', after: '', inside: '' });
+  });
+  it('keep their flag through a file, and only a true flag counts', () => {
+    expect(normalizeAnimation({ ...createAnimation('spin'), muted: true }).muted).toBe(true);
+    expect('muted' in normalizeAnimation({ ...createAnimation('spin'), muted: 'yes' as unknown as boolean })).toBe(false);
+  });
+});
+
+describe('filter regions', () => {
+  const region = (markup: string, id: string) => {
+    const f = parse(markup).getElementById(id)!;
+    return { x: Number(f.getAttribute('x')), width: Number(f.getAttribute('width')) };
+  };
+  it('reach as far as the inner animations move the element, and the paint bleeds', () => {
+    const boil = createAnimation('boiled');
+    const alone = animationMarkup([boil], { box, uid: () => 'a' });
+    const moved = animationMarkup([boil, createAnimation('yoyo')], { box, uid: () => 'b', bleed: 20 });
+    const a = region(alone.defs.join('') + alone.before + alone.after, 'a');
+    const b = region(moved.defs.join('') + moved.before + moved.after, 'b');
+    // Yo-yo goes 50 left; the bleed adds 20 on every side.
+    expect(a.x - b.x).toBeGreaterThanOrEqual(70);
+    expect(b.width - a.width).toBeGreaterThanOrEqual(140);
+  });
+  it('come with an invisible rect as big as the region, inside the wrapper', () => {
+    const out = animationMarkup([createAnimation('blur')], ctx);
+    const dom = parse(out.defs.join('') + out.before + '<circle/>' + out.after);
+    const spacer = dom.querySelector('[data-sa-generated="wrap"] > rect')!;
+    const f = dom.querySelector('filter')!;
+    expect(spacer.getAttribute('fill-opacity')).toBe('0');
+    expect(spacer.getAttribute('pointer-events')).toBe('none');
+    expect(spacer.getAttribute('width')).toBe(f.getAttribute('width'));
+  });
+  it('add no rect inside a clip shape, where SMIL goes on the element', () => {
+    const out = animationMarkup([createAnimation('blur'), createAnimation('spin')], { ...ctx, direct: true });
+    expect(out.before + out.inside).not.toContain('<rect');
+  });
+});

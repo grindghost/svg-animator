@@ -3,7 +3,8 @@ import type { ToolId } from '@/state/editor';
 export type IconName =
   | ToolId
   | 'undo' | 'redo' | 'layers' | 'sliders' | 'upload' | 'download' | 'play' | 'stop' | 'sun' | 'moon'
-  | 'svg' | 'group' | 'circle' | 'polygon' | 'polyline' | 'use' | 'defs' | 'clip' | 'gradient' | 'element';
+  | 'svg' | 'group' | 'circle' | 'polygon' | 'polyline' | 'use' | 'defs' | 'clip' | 'gradient' | 'element'
+  | 'panel-left' | 'panel-right' | 'palette' | 'link';
 
 /** 24×24 stroke icons. Paths only, so they inherit `currentColor`. */
 const PATHS: Record<IconName, string> = {
@@ -36,6 +37,11 @@ const PATHS: Record<IconName, string> = {
   clip: 'M6 9a3 3 0 100-6 3 3 0 000 6zM6 21a3 3 0 100-6 3 3 0 000 6zM20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12',
   gradient: 'M4 4h16v16H4zM4 20L20 4M4 14l10-10M10 20l10-10',
   element: 'M12 3l9 9-9 9-9-9z',
+  // A window with a sidebar bar, on the side of the panel it controls.
+  'panel-left': 'M6 4.5h12A2.5 2.5 0 0120.5 7v10a2.5 2.5 0 01-2.5 2.5H6A2.5 2.5 0 013.5 17V7A2.5 2.5 0 016 4.5zM8.5 9v6',
+  'panel-right': 'M6 4.5h12A2.5 2.5 0 0120.5 7v10a2.5 2.5 0 01-2.5 2.5H6A2.5 2.5 0 013.5 17V7A2.5 2.5 0 016 4.5zM15.5 9v6',
+  palette: 'M12 21a9 9 0 110-18c5 0 9 3.6 9 8 0 2.5-2 4-4.5 4h-1.8a1.6 1.6 0 00-1.1 2.8c.7.7.3 2.2-.8 2.7-.3.2-.5.5-.8.5zM7.5 12.5a1 1 0 100-2 1 1 0 000 2zM10 8a1 1 0 100-2 1 1 0 000 2zM15 8a1 1 0 100-2 1 1 0 000 2z',
+  link: 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
 };
 
 const TAG_ICONS: Record<string, IconName> = {
