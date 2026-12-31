@@ -1091,6 +1091,19 @@ main {
   align-content: start;
 }
 
+.foot nav button {
+  padding: 7px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  text-decoration: underline 1px;
+  text-underline-offset: 4px;
+}
+
+.foot nav button:hover {
+  text-decoration-thickness: 3px;
+}
+
 .foot nav a {
   padding: 7px 0;
   text-decoration-thickness: 1px;
@@ -1102,6 +1115,38 @@ main {
 }
 
 /* ---------- Freeze, notices, drop ---------- */
+
+/* Above the Freeze button, which stays within reach. */
+.consent {
+  position: fixed;
+  right: 14px;
+  bottom: 70px;
+  z-index: 35;
+  display: grid;
+  gap: 12px;
+  width: min(410px, calc(100vw - 28px));
+  padding: 24px;
+  background: var(--ink);
+  color: var(--paint);
+  box-shadow: inset 0 0 0 5px var(--ink), inset 0 0 0 8px var(--paint);
+  font-size: 16px;
+}
+
+.consent h2 {
+  margin: 0;
+  font: 800 19px/1.2 var(--display);
+  outline: 0;
+}
+
+.consent > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.consent :focus-visible {
+  outline-color: var(--yellow);
+}
 
 .freeze {
   position: fixed;

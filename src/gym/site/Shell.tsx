@@ -4,6 +4,8 @@ import { useEffect } from 'preact/hooks';
 import { EDITOR_URL } from '../handoff';
 import { Mark, Stretch } from '../Mark';
 import { mode } from '../motion';
+import { asking } from './analytics';
+import { Consent } from './Consent';
 
 export const URLS = {
   home: '/gym.html',
@@ -42,6 +44,7 @@ export function Header({ children }: { children?: ComponentChildren }) {
 
 export function Footer() {
   return (
+    <>
     <footer class="foot">
       <div class="foot-brand">
         <Mark size={52} />
@@ -59,8 +62,14 @@ export function Footer() {
         <a href={URLS.coffee} target="_blank" rel="noopener noreferrer">Buy me a coffee</a>
         <a href={URLS.privacy}>Privacy policy</a>
         <a href={URLS.terms}>Terms of service</a>
+        <button onClick={() => {
+          asking.value = true;
+          requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById('consent-title')?.focus()));
+        }}>Analytics choices</button>
       </nav>
     </footer>
+    <Consent />
+    </>
   );
 }
 
