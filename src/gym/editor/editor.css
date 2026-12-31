@@ -1,0 +1,398 @@
+/* The gym's paint over the v2 editor. Loaded after app.css, which it never edits. */
+
+html.gym {
+  --bg: #dcb77f;
+  --surface: #ffffff;
+  --surface-hover: #f1eee7;
+  --border: #d9d4c9;
+  --text: #1a1f3d;
+  --muted: #5a607d;
+  --accent: #1f40cc;
+  --accent-soft: #dfe6ff;
+  --thumb-emphasis: #d7341f;
+  --thumb-motion: #1f40cc;
+  --thumb-effects: #0b6e4f;
+  --shadow: none;
+  --radius: 0;
+  --radius-sm: 0;
+  --topbar-h: 54px;
+  --bar: #1a1f3d;
+  --bar-hover: #30376a;
+  --floor-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='336' height='1120'%3E%3Cg fill='%23d8b176'%3E%3Cpath d='M0 0h56v430H0zM112 260h56v520h-56zM224 0h56v180h-56zM224 700h56v420h-56zM56 820h56v300H56z'/%3E%3C/g%3E%3Cg stroke='%23cfa768'%3E%3Cpath d='M.5 0v1120M56.5 0v1120M112.5 0v1120M168.5 0v1120M224.5 0v1120M280.5 0v1120M0 430h56M0 760h56M56 120h56M56 500h56M56 820h56M112 260h56M112 780h56M168 520h56M168 980h56M224 180h56M224 700h56M280 300h56M280 720h56'/%3E%3C/g%3E%3C/svg%3E");
+  font: 14px/1.4 var(--text-face);
+}
+
+/* Lights off: same floor after hours. */
+html.gym[data-theme='dark'] {
+  --bg: #14172c;
+  --surface: #1f2442;
+  --surface-hover: #2b3158;
+  --border: #3a4170;
+  --text: #fff9ee;
+  --muted: #a9b0d4;
+  --accent: #8fa6ff;
+  --accent-soft: #2f3a78;
+  --accent-text: #14172c;
+  --thumb-emphasis: #ff7a66;
+  --thumb-motion: #8fa6ff;
+  --thumb-effects: #5fcf9f;
+  --bar: #2a3059;
+  --bar-hover: #3b437a;
+  --floor-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='336' height='1120'%3E%3Cg fill='%23171b33'%3E%3Cpath d='M0 0h56v430H0zM112 260h56v520h-56zM224 0h56v180h-56zM224 700h56v420h-56zM56 820h56v300H56z'/%3E%3C/g%3E%3Cg stroke='%231f2442'%3E%3Cpath d='M.5 0v1120M56.5 0v1120M112.5 0v1120M168.5 0v1120M224.5 0v1120M280.5 0v1120M0 430h56M0 760h56M56 120h56M56 500h56M56 820h56M112 260h56M112 780h56M168 520h56M168 980h56M224 180h56M224 700h56M280 300h56M280 720h56'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+@media (prefers-color-scheme: dark) {
+  html.gym:not([data-theme='light']) {
+    --bg: #14172c;
+    --surface: #1f2442;
+    --surface-hover: #2b3158;
+    --border: #3a4170;
+    --text: #fff9ee;
+    --muted: #a9b0d4;
+    --accent: #8fa6ff;
+    --accent-soft: #2f3a78;
+    --accent-text: #14172c;
+    --thumb-emphasis: #ff7a66;
+    --thumb-motion: #8fa6ff;
+    --thumb-effects: #5fcf9f;
+    --bar: #2a3059;
+    --bar-hover: #3b437a;
+    --floor-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='336' height='1120'%3E%3Cg fill='%23171b33'%3E%3Cpath d='M0 0h56v430H0zM112 260h56v520h-56zM224 0h56v180h-56zM224 700h56v420h-56zM56 820h56v300H56z'/%3E%3C/g%3E%3Cg stroke='%231f2442'%3E%3Cpath d='M.5 0v1120M56.5 0v1120M112.5 0v1120M168.5 0v1120M224.5 0v1120M280.5 0v1120M0 430h56M0 760h56M56 120h56M56 500h56M56 820h56M112 260h56M112 780h56M168 520h56M168 980h56M224 180h56M224 700h56M280 300h56M280 720h56'/%3E%3C/g%3E%3C/svg%3E");
+  }
+}
+
+.gym :is(input, select, textarea) {
+  font-family: inherit;
+}
+
+.gym .canvas {
+  background-image: var(--floor-tile);
+  background-size: 336px 1120px;
+}
+
+/* ---------- Shapes: square, or a full circle ---------- */
+
+.gym :is(.floating, .btn, .icon-btn, .layer, .num, .select, .segmented, .segmented button, .paint, .path-data, .list-button, .list-icon, .stat, .anim-card, .anim-add-btn, .anim-picker, .anim-pick, .insp-tabs, .insp-tab, .insp-tab-count, .paint-editor, .paint-tabs, .paint-tabs button, .end-picker, .end-picker button, .font-picker, .font-search, .font-cats button, .font-list li, .text-toggles, .text-toggle, .bullet-picker, .bullet-picker button, .insp-badge, .code-view, .menu-item, .context-menu, .toast, .role-chip, .swatch-wrap, .swatch, .grad-bar, .grad-bar-fill, .layers, .insp-head-icon, .edge-tab, .zoom-value) {
+  border-radius: 0;
+}
+
+/* ---------- Bars: ink, with their court line ---------- */
+
+.gym :is(.topbar, .toolbar, .zoom) {
+  --surface: var(--bar);
+  --surface-hover: var(--bar-hover);
+  --text: #fff9ee;
+  --muted: #c3c9e8;
+  --border: #fff9ee;
+  --accent: #1a1f3d;
+  --accent-soft: #fff9ee;
+  color: var(--text);
+  border: 0;
+  box-shadow: inset 0 0 0 4px var(--bar), inset 0 0 0 6px #fff9ee;
+}
+
+.gym .topbar {
+  padding: 0 14px 0 18px;
+}
+
+.gym .toolbar {
+  padding: 10px;
+}
+
+.gym .zoom {
+  padding: 8px;
+}
+
+.gym .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font: 900 16px/1 var(--display);
+}
+
+.gym .topbar .btn {
+  font: 800 14px/1 var(--display);
+}
+
+.gym .topbar .btn-primary {
+  background: #fff9ee;
+  color: #1a1f3d;
+}
+
+.gym .topbar .btn-primary:hover:not(:disabled) {
+  background: var(--yellow);
+}
+
+.gym .topbar .btn-play.is-playing {
+  background: var(--dot);
+  color: #fff;
+}
+
+.gym .topbar .btn-play.is-playing {
+  background: #c22f1b;
+}
+
+.gym .topbar .file-dirty {
+  background: var(--dot);
+}
+
+.gym .topbar .divider {
+  opacity: 0.35;
+}
+
+.gym :is(.topbar, .toolbar, .zoom) :focus-visible {
+  outline-color: var(--yellow);
+}
+
+/* ---------- Panels ---------- */
+
+.gym :is(.panel, .context-menu, .toast, .edge-tab, .show-ui, .mode-hint) {
+  border: 0;
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+
+.gym .panel {
+  padding: 2px;
+}
+
+/* Fields sit on paper, not on the floor. */
+html.gym:not([data-theme='dark']) :is(.panel, .context-menu) {
+  --bg: #f4ecdd;
+}
+
+@media (prefers-color-scheme: dark) {
+  html.gym:not([data-theme]) :is(.panel, .context-menu) {
+    --bg: #14172c;
+  }
+}
+
+.gym .panel-title,
+.gym .insp-section-title {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+
+.gym .insp-tab {
+  font-family: var(--display);
+  font-weight: 800;
+}
+
+.gym .anim-group-title {
+  font-family: var(--display);
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* ---------- Stretch and figures, shared with the home page ---------- */
+
+.stretch {
+  display: inline-grid;
+  justify-items: center;
+}
+
+.stretch > span {
+  grid-area: 1 / 1;
+}
+
+.stretch-room {
+  visibility: hidden;
+  font-stretch: 112%;
+}
+
+.stretch-text {
+  font-stretch: 88%;
+  transition: font-stretch 0.38s cubic-bezier(0.2, 1.7, 0.4, 1);
+}
+
+button:is(:hover:not(:disabled), :focus-visible) > .stretch > .stretch-text {
+  font-stretch: 112%;
+}
+
+/* ---------- Empty floor ---------- */
+
+.gym .empty-state {
+  inset: calc(var(--topbar-h) + 24px) 0 250px;
+  gap: 6px;
+}
+
+.gym .dropzone {
+  box-sizing: border-box;
+  width: min(86vw, 640px);
+  min-height: min(38vh, 330px);
+  justify-content: center;
+  padding: 28px 40px;
+  border: 0;
+  border-radius: 0;
+  background: var(--bar);
+  color: #fff9ee;
+  font-size: 16px;
+  box-shadow: inset 0 0 0 10px var(--bar), inset 0 0 0 14px #fff9ee;
+}
+
+.gym .dropzone .muted {
+  color: #d3d8f0;
+}
+
+.gym .dropzone:hover,
+.gym .canvas.is-dragging .dropzone {
+  background: #1f40cc;
+  box-shadow: inset 0 0 0 16px #1f40cc, inset 0 0 0 20px #fff9ee;
+}
+
+.gym .dropzone-title {
+  margin-bottom: 10px;
+  font: 900 clamp(24px, 2.6vw, 36px) / 1 var(--display);
+  text-wrap: balance;
+}
+
+.gym .new-doc {
+  height: 44px;
+  color: var(--text);
+  font: 800 15px/1 var(--display);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.gym .new-doc:hover {
+  background: none !important;
+  text-decoration-thickness: 4px;
+}
+
+.bench {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 88px;
+  z-index: 5;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  color: var(--text);
+}
+
+.bench p {
+  margin: 0;
+  font-size: 16px;
+}
+
+.bench-row {
+  display: flex;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.sub {
+  flex: none;
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.sub img {
+  display: block;
+  width: 118px;
+  height: 88px;
+  object-fit: cover;
+  background: #fff;
+  transition: transform 0.3s cubic-bezier(0.2, 1.8, 0.4, 1);
+}
+
+.sub:hover img {
+  transform: scale(1.06, 0.94);
+}
+
+.sub:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .gym .topbar .stretch,
+  .gym .brand > span {
+    display: none;
+  }
+
+  .gym .topbar {
+    padding: 0 10px;
+  }
+
+  .gym .topbar .btn {
+    padding: 0 8px;
+  }
+
+  .gym .topbar .divider {
+    display: none;
+  }
+
+  .gym .topbar-group {
+    gap: 0;
+  }
+
+  .gym .file {
+    margin-left: 0;
+    padding-left: 6px;
+    border: 0;
+  }
+
+  .gym .topbar .only-wide,
+  .gym .zoom,
+  .gym .edge-tab {
+    display: none;
+  }
+
+  .gym .topbar .btn-primary {
+    margin-left: 4px;
+  }
+
+  /* Panels come up from the bottom, one at a time, and the drawing keeps the top. */
+  html.gym {
+    --panel-w: -12px;
+    --inspector-w: -12px;
+  }
+
+  .gym .panel {
+    left: 12px;
+    right: 12px;
+    top: auto;
+    bottom: 72px;
+    width: auto;
+    height: 42vh;
+  }
+
+  .gym .app {
+    background: var(--bg) var(--floor-tile);
+  }
+
+  .gym .app:has(.panel) .canvas {
+    bottom: 42vh;
+    height: auto;
+  }
+
+  .gym .bench-row {
+    justify-self: stretch;
+  }
+
+  .gym .toolbar {
+    padding: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stretch-text,
+  .sub img {
+    transition: none;
+  }
+}

@@ -1,0 +1,50 @@
+/* The gym: one floor, three teams, a dot.
+   Shape rule: square corners or full circles, nothing in between.
+   Color rule: red, blue and green always mean the three animation families. */
+
+@font-face {
+  font-family: 'Anybody';
+  src: url('./fonts/anybody.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 50% 150%;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Atkinson Next';
+  src: url('./fonts/atkinson-next.woff2') format('woff2');
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+/* Same file, with a line box that is exactly the capitals: painted titles sit
+   edge to edge and the ball lands on the letters, not on air. */
+@font-face {
+  font-family: 'Anybody Caps';
+  src: url('./fonts/anybody.woff2') format('woff2');
+  font-weight: 100 900;
+  font-stretch: 50% 150%;
+  font-display: swap;
+  ascent-override: 68%;
+  descent-override: 0.6%;
+  line-gap-override: 0%;
+}
+
+:root {
+  --floor: #e9b566;
+  --ink: #1a1f3d;
+  --paint: #fff9ee;
+  --red: #d7341f;
+  --blue: #1f40cc;
+  --green: #0b6e4f;
+  --yellow: #ffd23f;
+  --pink: #ffb3c0;
+  --sky: #9accff;
+  --dot: #e5402a;
+
+  --display: 'Anybody', 'Arial Black', sans-serif;
+  --text-face: 'Atkinson Next', system-ui, sans-serif;
+
+  /* Floorboards: six flat tones, staggered seams, no gradient. */
+  --planks: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='336' height='1120'%3E%3Crect width='336' height='1120' fill='%23e9b566'/%3E%3Cg fill='%23e5ae5c'%3E%3Cpath d='M0 0h56v430H0zM112 260h56v520h-56zM224 0h56v180h-56zM224 700h56v420h-56zM56 820h56v300H56z'/%3E%3C/g%3E%3Cg fill='%23edbd72'%3E%3Cpath d='M56 120h56v380H56zM168 520h56v460h-56zM280 300h56v420h-56zM0 760h56v240H0z'/%3E%3C/g%3E%3Cg stroke='%23d9a14d' stroke-width='1.5'%3E%3Cpath d='M.75 0v1120M56 0v1120M112 0v1120M168 0v1120M224 0v1120M280 0v1120M0 430h56M0 760h56M0 1000h56M56 120h56M56 500h56M56 820h56M112 260h56M112 780h56M168 520h56M168 980h56M224 180h56M224 700h56M280 300h56M280 720h56'/%3E%3C/g%3E%3C/svg%3E");
+}
