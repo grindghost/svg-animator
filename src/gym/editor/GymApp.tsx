@@ -16,7 +16,7 @@ import { ZoomControls } from '@/app/components/ZoomControls';
 import { installClipboard } from '@/app/edit';
 import { colorsOpen } from '@/app/palette';
 import { installShortcuts } from '@/app/shortcuts';
-import { dirty, doc, docVersion, inspectorOpen, layersOpen, panelsVisible, togglePanel } from '@/state/editor';
+import { activeTool, dirty, doc, docVersion, inspectorOpen, layersOpen, panelsVisible, togglePanel } from '@/state/editor';
 import { viewport } from '@/canvas/stage';
 import { fitTo } from '@/state/view';
 import { ATHLETES, athleteFile } from '../art/roster';
@@ -41,6 +41,11 @@ export function GymApp() {
   const show = panelsVisible.value;
   const empty = doc.isEmpty;
 
+  // The tools leave with the last drawing: do not keep one in hand without its bar.
+  useEffect(() => {
+    if (empty) activeTool.value = 'select';
+  }, [empty]);
+
   // On a phone the open panel takes the bottom of the screen: refit the drawing above it.
   const sheet = show && !empty && (layersOpen.value || inspectorOpen.value || colorsOpen.value);
   useLayoutEffect(() => {
@@ -52,13 +57,13 @@ export function GymApp() {
       <Canvas />
       {empty && <Bench />}
       {show && <GymTopBar />}
-      {/* Nothing to list or adjust on an empty floor: the panels come in with the drawing. */}
+      {/* Nothing to list, adjust or edit on an empty floor: panels and tools come in with the drawing. */}
       {show && !empty && layersOpen.value && <LayersPanel />}
       {show && !empty && inspectorOpen.value && <Inspector />}
       {show && !empty && colorsOpen.value && <ColorsPanel />}
       {show && !empty && !layersOpen.value && <EdgeTab side="left" />}
       {show && !empty && !inspectorOpen.value && <EdgeTab side="right" />}
-      {show && <Toolbar />}
+      {show && !empty && <Toolbar />}
       {show && <ZoomControls />}
       <ContextMenu />
       <Toasts />

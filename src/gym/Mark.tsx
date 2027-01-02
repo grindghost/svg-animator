@@ -9,6 +9,15 @@ export const Mark = ({ size = 34 }: { size?: number }) => (
   </svg>
 );
 
+/** The light switch. On the pages, the lights themselves put it out; the editor says so with `out`. */
+export const Lamp = ({ out = false }: { out?: boolean }) => (
+  <svg class={`lamp${out ? ' is-out' : ''}`} viewBox="0 0 30 30" aria-hidden="true">
+    <path class="lamp-light" d="M2 16H28L30 30H0Z" />
+    <circle class="lamp-bulb" cx="15" cy="16" r="5" />
+    <path d="M15 -2V4M10 4H20L29 17H1Z" fill="currentColor" stroke="currentColor" stroke-width="2.500" />
+  </svg>
+);
+
 /**
  * Text that stretches on hover: the type's width axis is the brand's
  * universal feedback. A hidden wide copy holds the room, so nothing shifts.

@@ -4,7 +4,7 @@ import { Icon, type IconName } from '@/app/components/Icon';
 import { colorsOpen, toggleColors } from '@/app/palette';
 import { dirty, doc, docVersion, fileName, history, historyState, inspectorOpen, layersOpen, togglePanel } from '@/state/editor';
 import { isDark, toggleTheme } from '@/state/theme';
-import { Mark, Stretch } from '../Mark';
+import { Lamp, Mark, Stretch } from '../Mark';
 
 const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 
@@ -12,6 +12,7 @@ export function GymTopBar() {
   const { canUndo, canRedo, undoLabel, redoLabel } = historyState.value;
   docVersion.value;
   const hasDoc = !doc.isEmpty;
+  const lights = isDark() ? 'Lights on' : 'Lights off';
   const canPlay = hasDoc && (playing.value || hasAnimations());
 
   return (
@@ -38,7 +39,9 @@ export function GymTopBar() {
             <Tool icon="palette" label="Colors: every color of the document" pressed={colorsOpen.value} onClick={toggleColors} className="only-wide" />
           </>
         )}
-        <Tool icon={isDark() ? 'sun' : 'moon'} label={isDark() ? 'Lights on' : 'Lights off'} onClick={toggleTheme} className={hasDoc ? 'only-wide' : ''} />
+        <button class={`icon-btn${hasDoc ? ' only-wide' : ''}`} title={lights} aria-label={lights} onClick={toggleTheme}>
+          <Lamp out={isDark()} />
+        </button>
         {hasDoc && (
           <>
             <span class="divider" />

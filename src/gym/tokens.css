@@ -57,3 +57,27 @@
   /* Varnished maple strips, drawn by site/floor.py. */
   --planks: url("./art/floor.webp");
 }
+
+/* The light switch, in every header. */
+.lamp {
+  overflow: visible;
+}
+
+.lamp-light {
+  fill: var(--yellow);
+  stroke: none;
+}
+
+.lamp-bulb {
+  fill: var(--paint);
+  stroke: currentColor;
+  stroke-width: 2.5;
+}
+
+:is([data-lights='off'] .lamp, .lamp.is-out) .lamp-light {
+  display: none;
+}
+
+:is([data-lights='off'] .lamp, .lamp.is-out) .lamp-bulb {
+  fill: none;
+}

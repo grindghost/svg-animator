@@ -271,7 +271,7 @@ button:is(:hover:not(:disabled), :focus-visible) > .stretch > .stretch-text {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 88px;
+  bottom: clamp(24px, 5vh, 56px);
   z-index: 5;
   display: grid;
   justify-items: center;
@@ -406,4 +406,11 @@ button:is(:hover:not(:disabled), :focus-visible) > .stretch > .stretch-text {
   .sub img {
     transition: none;
   }
+}
+
+/* ---------- The light switch ---------- */
+
+.gym .icon-btn .lamp {
+  width: 20px;
+  height: 20px;
 }

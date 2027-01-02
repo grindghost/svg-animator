@@ -5,7 +5,7 @@ import { useEffect } from 'preact/hooks';
 import { isDark, toggleTheme } from '@/state/theme';
 import '../night.css';
 import { EDITOR_URL } from '../handoff';
-import { Mark, Stretch } from '../Mark';
+import { Lamp, Mark, Stretch } from '../Mark';
 import { mode } from '../motion';
 import { asking } from './analytics';
 import { Consent } from './Consent';
@@ -61,11 +61,7 @@ function Lights() {
   };
   return (
     <button class="lights" aria-label={label} title={label} onClick={flip}>
-      <svg viewBox="0 0 30 30" aria-hidden="true">
-        <path class="lamp-light" d="M2 16H28L30 30H0Z" />
-        <circle class="lamp-bulb" cx="15" cy="16" r="5" />
-        <path d="M15 -2V4M10 4H20L29 17H1Z" fill="currentColor" stroke="currentColor" stroke-width="2.500" />
-      </svg>
+      <Lamp />
     </button>
   );
 }

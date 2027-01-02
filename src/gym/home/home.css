@@ -281,30 +281,10 @@ main {
 
 .lights svg {
   width: 28px;
-  overflow: visible;
 }
 
 .lights:hover svg {
   transform: rotate(-9deg);
-}
-
-.lamp-light {
-  fill: var(--yellow);
-  stroke: none;
-}
-
-.lamp-bulb {
-  fill: var(--paint);
-  stroke: currentColor;
-  stroke-width: 2.5;
-}
-
-[data-lights='off'] .lamp-light {
-  display: none;
-}
-
-[data-lights='off'] .lamp-bulb {
-  fill: none;
 }
 
 /* ---------- The line and the ball ---------- */
