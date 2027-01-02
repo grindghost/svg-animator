@@ -1,8 +1,9 @@
 import { dirty, doc, docVersion, fileName, history, historyState, inspectorOpen, layersOpen, togglePanel } from '@/state/editor';
-import { closeDocument, exportSvg, pickFiles } from '../actions';
+import { closeDocument, pickFiles } from '../actions';
 import { Icon } from './Icon';
 import { isDark, toggleTheme } from '@/state/theme';
 import { hasAnimations, playing, togglePlay } from '../animation';
+import { exportOpen, toggleExport } from '../export';
 import { colorsOpen, toggleColors } from '../palette';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -96,7 +97,7 @@ export function TopBar() {
         <button class="btn" title={`Open or add SVG files (${MOD}O)`} onClick={pickFiles}>
           <Icon name="upload" /> Import
         </button>
-        <button class="btn btn-primary" disabled={!hasDoc} title={`Download the SVG (${MOD}S)`} onClick={exportSvg}>
+        <button class="btn btn-primary" disabled={!hasDoc} title="Export as SVG or video" aria-expanded={exportOpen.value} data-export-toggle="" onClick={() => toggleExport()}>
           <Icon name="download" /> Export
         </button>
       </div>

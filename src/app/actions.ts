@@ -177,11 +177,14 @@ function addIntoDocument(subtree: Subtree, name: string): void {
   history.execute(new InsertCommand(doc, wrapped, parentId, doc.element(parentId).children.length, `Import ${name}`));
 }
 
+/** Name of the open file, without its extension. */
+export const exportName = () => (fileName.value ?? 'animation.svg').replace(/\.(svg|svganim)$/i, '');
+
 export function exportSvg(): void {
   if (doc.isEmpty) return;
   finishEditing();
   const text = animatedSvg({ pretty: true, fonts: true });
-  const base = (fileName.value ?? 'animation.svg').replace(/\.(svg|svganim)$/i, '');
+  const base = exportName();
   download(new Blob([text], { type: 'image/svg+xml' }), `${base}.svg`);
   dirty.value = false;
   notify(`Saved ${base}.svg. Open it again here to keep editing.`, 'success');
@@ -205,7 +208,7 @@ export function pickFiles(): void {
   input.click();
 }
 
-function download(blob: Blob, name: string): void {
+export function download(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

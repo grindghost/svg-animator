@@ -10,6 +10,10 @@ import { elementToRoot, paintBleed, parentSpaceBox } from '@/canvas/stage';
 import { readShadow } from './style/shadow';
 import { doc, history, inspectorOpen, notify, togglePanel } from '@/state/editor';
 import { fontStyleMarkup } from '@/text/session';
+import type { Rect } from '@/core/geometry';
+import { SvgPlayer } from '@/export/frames';
+import { motionSeconds } from '@/export/plan';
+import { onlyElements } from '@/export/selection';
 
 /** SMIL for one element, measured on the live canvas. */
 export function renderAnimations(node: ElementNode, animations: readonly AnimationSpec[], uid: () => string) {
@@ -32,6 +36,32 @@ function filterExtent(node: ElementNode, box: { width: number; height: number } 
 export function animatedSvg(options: { metadata?: boolean; pretty?: boolean; fonts?: boolean } = {}): string {
   const { fonts = false, ...rest } = options;
   return serializeDocument(doc, { ...rest, renderAnimations, extraDefs: fonts ? [fontStyleMarkup()] : [] });
+}
+
+/**
+ * The selected elements alone, as a file that opens here again: what they
+ * inherit from their groups is kept, and the artboard is cropped to
+ * everything they cover while they move. Null if nothing of them is drawn.
+ */
+export function animatedSelectionSvg(ids: readonly NodeId[]): string | null {
+  const cut = onlyElements(doc, ids);
+  if (!cut) return null;
+  const withText = [...cut.walk()].some((n) => n.kind === 'element' && n.tag === 'text');
+  const write = (metadata: boolean) => serializeDocument(cut, { metadata, pretty: metadata, renderAnimations, extraDefs: withText ? [fontStyleMarkup()] : [] });
+  const player = new SvgPlayer(write(false));
+  let box: Rect | null;
+  try {
+    box = player.bounds(motionSeconds(cut));
+  } finally {
+    player.dispose();
+  }
+  if (!box) return null;
+  const x = Math.floor(box.x);
+  const y = Math.floor(box.y);
+  const width = Math.max(1, Math.ceil(box.x + box.width) - x);
+  const height = Math.max(1, Math.ceil(box.y + box.height) - y);
+  cut.setAttrs(cut.rootId!, { viewBox: `${x} ${y} ${width} ${height}`, width: String(width), height: String(height), preserveAspectRatio: null });
+  return write(true);
 }
 
 /**

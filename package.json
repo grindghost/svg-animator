@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@preact/signals": "^2.12.0",
+    "mediabunny": "^1.66.8",
     "paper": "^0.12.20",
     "preact": "^11.3.0"
   },

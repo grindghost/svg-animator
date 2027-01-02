@@ -8,6 +8,7 @@ import { importFiles } from '@/app/actions';
 import { Canvas } from '@/app/components/Canvas';
 import { ColorsPanel } from '@/app/components/ColorsPanel';
 import { ContextMenu } from '@/app/components/ContextMenu';
+import { ExportPanel } from '@/app/components/ExportPanel';
 import { LayersPanel } from '@/app/components/Layers';
 import { Inspector } from '@/app/components/Panels';
 import { Toasts } from '@/app/components/Toasts';
@@ -65,6 +66,7 @@ export function GymApp() {
       {show && !empty && !inspectorOpen.value && <EdgeTab side="right" />}
       {show && !empty && <Toolbar />}
       {show && <ZoomControls />}
+      <ExportPanel />
       <ContextMenu />
       <Toasts />
       {!show && (

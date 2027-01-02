@@ -11,6 +11,7 @@ import { installClipboard } from './edit';
 import { ZoomControls } from './components/ZoomControls';
 import { ContextMenu } from './components/ContextMenu';
 import { ColorsPanel } from './components/ColorsPanel';
+import { ExportPanel } from './components/ExportPanel';
 import { colorsOpen } from './palette';
 
 export function App() {
@@ -36,6 +37,7 @@ export function App() {
       {showPanels && !inspectorOpen.value && <EdgeTab side="right" />}
       {showPanels && <Toolbar />}
       {showPanels && <ZoomControls />}
+      <ExportPanel />
       <ContextMenu />
       <Toasts />
       {!showPanels && (

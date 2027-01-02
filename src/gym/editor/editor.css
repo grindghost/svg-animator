@@ -149,7 +149,7 @@ html.gym[data-theme='dark'] {
 
 /* ---------- Panels ---------- */
 
-.gym :is(.panel, .context-menu, .toast, .edge-tab, .show-ui, .mode-hint) {
+.gym :is(.panel, .export-panel, .context-menu, .toast, .edge-tab, .show-ui, .mode-hint) {
   border: 0;
   box-shadow: inset 0 0 0 2px var(--text);
 }
@@ -159,12 +159,12 @@ html.gym[data-theme='dark'] {
 }
 
 /* Fields sit on paper, not on the floor. */
-html.gym:not([data-theme='dark']) :is(.panel, .context-menu) {
+html.gym:not([data-theme='dark']) :is(.panel, .export-panel, .context-menu) {
   --bg: #f4ecdd;
 }
 
 @media (prefers-color-scheme: dark) {
-  html.gym:not([data-theme]) :is(.panel, .context-menu) {
+  html.gym:not([data-theme]) :is(.panel, .export-panel, .context-menu) {
     --bg: #14172c;
   }
 }

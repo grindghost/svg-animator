@@ -30,7 +30,7 @@ export function toggleKeyObject(id: NodeId): void {
 }
 
 /** Elements that are plumbing, never selected on the canvas. */
-const NON_VISUAL = new Set([
+export const NON_VISUAL = new Set([
   'defs', 'style', 'title', 'desc', 'metadata', 'linearGradient', 'radialGradient', 'clipPath', 'mask',
   'filter', 'symbol', 'marker', 'pattern', 'animate', 'animateTransform', 'animateMotion', 'set', 'script',
 ]);

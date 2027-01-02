@@ -1,5 +1,6 @@
-import { closeDocument, exportSvg, pickFiles } from '@/app/actions';
+import { closeDocument, pickFiles } from '@/app/actions';
 import { hasAnimations, playing, togglePlay } from '@/app/animation';
+import { exportOpen, toggleExport } from '@/app/export';
 import { Icon, type IconName } from '@/app/components/Icon';
 import { colorsOpen, toggleColors } from '@/app/palette';
 import { dirty, doc, docVersion, fileName, history, historyState, inspectorOpen, layersOpen, togglePanel } from '@/state/editor';
@@ -62,7 +63,7 @@ export function GymTopBar() {
         <button class="btn" title={`Open or add SVG files (${MOD}O)`} onClick={pickFiles}>
           <Icon name="upload" /> <Stretch>Import</Stretch>
         </button>
-        <button class="btn btn-primary" disabled={!hasDoc} title={`Download the SVG (${MOD}S)`} onClick={exportSvg}>
+        <button class="btn btn-primary" disabled={!hasDoc} title="Export as SVG or video" aria-expanded={exportOpen.value} data-export-toggle="" onClick={() => toggleExport()}>
           <Icon name="download" /> <Stretch>Export</Stretch>
         </button>
       </div>

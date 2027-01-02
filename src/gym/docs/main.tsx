@@ -279,9 +279,9 @@ function Playbook() {
               <div><dt>A web page</dt><dd class="yes">Moves</dd><dd>Use the line above. Always write the alt text.</dd></div>
               <div><dt>WordPress and other site builders</dt><dd class="maybe">Depends</dd><dd>Many refuse SVG files until an administrator allows them. Once the file is in, it moves.</dd></div>
               <div><dt>An online course</dt><dd class="maybe">Depends</dd><dd>It moves if the platform keeps the file as SVG. If it converts pictures to PNG, put the image in an HTML or web-page block instead. Test with one drawing first.</dd></div>
-              <div><dt>PowerPoint, Word, Keynote, PDF</dt><dd class="no">Stays still</dd><dd>They show one frame. For slides, record your screen and insert the video.</dd></div>
+              <div><dt>PowerPoint, Word, Keynote, PDF</dt><dd class="no">Stays still</dd><dd>They show one frame. For slides, export a video and insert it.</dd></div>
               <div><dt>Email</dt><dd class="no">Often missing</dd><dd>Several mail programs block SVG. Send a link to a page instead.</dd></div>
-              <div><dt>Social networks</dt><dd class="no">Refused</dd><dd>They take photos and videos. Record your screen.</dd></div>
+              <div><dt>Social networks</dt><dd class="no">Refused</dd><dd>They take photos and videos. Export a video instead.</dd></div>
             </dl>
           </Chapter>
 

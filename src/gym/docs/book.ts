@@ -78,5 +78,5 @@ export const FIXES: readonly (readonly [string, string, string])[] = [
   ['heavy', 'The exported file is very large', 'Look for embedded pictures: a photo inside an SVG weighs as much as the photo, plus a third. Resize it before you add it. Embedded fonts also count, once per style you use.'],
   ['font', 'The text looks different on another computer', 'Fonts from the Google list are embedded in the export and travel with it. Fonts of your own computer (Arial, Georgia and so on) are only named, so another device may replace them.'],
   ['trigger', 'Can it start on a click or on hover?', 'Not today. A drawing starts as soon as it is displayed. Use Delay to make a part wait and Repeat to make it stop.'],
-  ['video', 'Can I export a video or a GIF?', 'Not from here. Play the file full screen in a browser and record your screen, then trim the recording.'],
+  ['video', 'Can I export a video or a GIF?', 'A video, yes: press Export, choose Video, and set how long it lasts. “One clean loop” finds the length at which every move is back at its start, so the video repeats without a jump. Video has no transparency, so choose the background color too. GIF is not available.'],
 ];

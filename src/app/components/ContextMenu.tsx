@@ -12,6 +12,7 @@ import { AlignButtons, ORDER_KEYS, PathfinderButtons } from './ArrangeButtons';
 import { artboardEditing, fitArtboardToContent } from '@/canvas/artboard';
 import { clearSelection, keyObject } from '@/state/selection';
 import { copiedAnimations, copyAnimations, openAnimationPicker, pasteAnimations } from '../animation';
+import { openExport } from '../export';
 import { canReleaseClip, clipBlocker, makeClippingMask, releaseClippingMask } from '../clip';
 
 type Entry = { label: string; keys?: string; run: () => void; disabled?: boolean; danger?: boolean } | 'separator' | 'align' | 'pathfinder';
@@ -55,6 +56,7 @@ function entries(count: number): Entry[] {
         : []),
     { label: allHidden() ? 'Show' : 'Hide', keys: 'mod+shift+h', run: toggleHiddenSelection },
     { label: 'Zoom to selection', keys: 'shift+2', run: zoomToSelection },
+    { label: 'Export selection…', run: () => openExport('selection') },
     'separator',
     { label: 'Delete', keys: 'delete', run: deleteSelection, danger: true },
   ];
