@@ -69,7 +69,10 @@ export function Practice({ onError }: { onError: (m: string) => void }) {
     if (!l) return;
     l.play.innerHTML = plays ? playbackSvg() : '';
     l.edit.classList.toggle('is-under', plays);
-    if (frozen) l.play.querySelector('svg')?.pauseAnimations();
+    const svg = l.play.querySelector('svg');
+    // Measured at once: Chrome skips the first repetition of a drawing it has not laid out yet.
+    svg?.getBoundingClientRect();
+    if (frozen) svg?.pauseAnimations();
   }, [version, frozen, plays]);
 
   const list = parts();
