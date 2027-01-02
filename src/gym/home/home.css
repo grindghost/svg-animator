@@ -770,7 +770,8 @@ main {
 }
 
 .whistle svg {
-  width: 78px;
+  width: 94px;
+  overflow: visible;
   transition: transform 0.3s cubic-bezier(0.2, 1.8, 0.4, 1);
 }
 
@@ -784,6 +785,14 @@ main {
 
 .whistle:active {
   transform: scale(0.94);
+}
+
+.whistle-blast {
+  opacity: 0;
+}
+
+.whistle.is-on .whistle-blast {
+  opacity: 1;
 }
 
 .whistle.is-on .whistle-pea {

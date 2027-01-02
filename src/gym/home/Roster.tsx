@@ -26,9 +26,12 @@ export function Whistle() {
           mode.value = all ? 'free' : 'all';
         }}
       >
-        <svg viewBox="0 0 120 80" aria-hidden="true">
-          <path d="M4 12H70V20H112V44H78A33 33 0 1 1 22 26H4Z" fill="currentColor" />
-          <circle class="whistle-pea" cx="48" cy="46" r="12" fill="#e5402a" />
+        <svg viewBox="0 0 130 92" aria-hidden="true">
+          <circle cx="10" cy="46" r="7" fill="none" stroke="currentColor" stroke-width="5" />
+          {/* Chamber and mouthpiece in one piece, with the air slot on top and a window on the pea. */}
+          <path fill-rule="evenodd" d="M50 22H64L72 37H82V22H123A4 4 0 0 1 127 26V42A4 4 0 0 1 123 46H82.5A34 34 0 1 1 50 22ZM50 36A20 20 0 1 0 50 76A20 20 0 1 0 50 36Z" fill="currentColor" />
+          <circle class="whistle-pea" cx="50" cy="59" r="10.5" fill="#e5402a" />
+          <path class="whistle-blast" d="M60 11L54 0M74 9V-4M88 11L94 0" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" />
         </svg>
         <span>{all ? 'At ease' : 'Everybody up!'}</span>
       </button>
