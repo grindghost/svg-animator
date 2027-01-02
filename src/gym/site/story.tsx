@@ -1,11 +1,11 @@
 /** The author's story, told as a match in four quarters. */
-import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import '../tokens.css';
 import '../home/home.css';
 import './pages.css';
 import { EDITOR_URL } from '../handoff';
 import { Stretch } from '../Mark';
+import { mount } from './mount';
 import { mode } from '../motion';
 import { CONTACT, Page, URLS } from './Shell';
 
@@ -150,4 +150,4 @@ function Story() {
   );
 }
 
-render(<Story />, document.getElementById('gym')!);
+mount(<Story />);

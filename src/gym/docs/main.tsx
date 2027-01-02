@@ -1,5 +1,4 @@
 import type { ComponentChildren } from 'preact';
-import { render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import '../tokens.css';
 import '../home/home.css';
@@ -8,6 +7,7 @@ import './docs.css';
 import { ANIMATIONS } from '@/anim/catalog';
 import { EDITOR_URL } from '../handoff';
 import { Stretch } from '../Mark';
+import { mount } from '../site/mount';
 import { CONTACT, Page } from '../site/Shell';
 import { CHAPTERS, FIXES, MOVES, SHORTCUTS, type ChapterId } from './book';
 import { FirstMinute, keyLabel, Keyboard, KindMeter, MoveBook, OriginLab, Parts, PathPad, Relay, Stack, XRay } from './Demos';
@@ -309,4 +309,4 @@ function Playbook() {
   );
 }
 
-render(<Playbook />, document.getElementById('gym')!);
+mount(<Playbook />);

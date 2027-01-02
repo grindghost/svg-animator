@@ -16,8 +16,8 @@ html {
 body {
   --pad: clamp(30px, 6.2vw, 104px);
   margin: 0;
-  color: var(--ink);
-  background: var(--floor) var(--planks) 50% 0 / 336px 1120px;
+  color: var(--on-floor);
+  background: var(--floor) var(--planks) 50% 0 / 900px 1260px;
   font: 400 18px/1.5 var(--text-face);
   overflow-x: clip;
 }
@@ -47,7 +47,7 @@ ul {
 }
 
 :focus-visible {
-  outline: 4px solid var(--blue);
+  outline: 4px solid var(--focus);
   outline-offset: 3px;
 }
 
@@ -125,8 +125,8 @@ main {
 /* ---------- Painted buttons: a zone with its court line ---------- */
 
 .paint-btn {
-  --c: var(--ink);
-  --line: var(--ink);
+  --c: var(--on-floor);
+  --line: var(--on-floor);
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -153,14 +153,14 @@ main {
 }
 
 .paint-btn.is-ink {
-  background: var(--ink);
-  --c: var(--paint);
-  --line: var(--ink);
+  background: var(--on-floor);
+  --c: var(--under-floor-text);
+  --line: var(--on-floor);
 }
 
 .paint-btn.is-ink::after,
 .paint-btn.is-light::after {
-  border-color: var(--paint);
+  border-color: var(--under-floor-text);
   opacity: 1;
 }
 
@@ -218,7 +218,7 @@ main {
   padding: 8px 0 6px;
   font: 800 18px/1.2 var(--display);
   text-decoration: none;
-  border-bottom: 4px solid var(--ink);
+  border-bottom: 4px solid currentColor;
 }
 
 /* ---------- Nav ---------- */
@@ -267,6 +267,44 @@ main {
   padding: 12px 4px;
   font: 700 16px/1 var(--display);
   text-decoration: none;
+}
+
+.lights {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.lights svg {
+  width: 28px;
+  overflow: visible;
+}
+
+.lights:hover svg {
+  transform: rotate(-9deg);
+}
+
+.lamp-light {
+  fill: var(--yellow);
+  stroke: none;
+}
+
+.lamp-bulb {
+  fill: var(--paint);
+  stroke: currentColor;
+  stroke-width: 2.5;
+}
+
+[data-lights='off'] .lamp-light {
+  display: none;
+}
+
+[data-lights='off'] .lamp-bulb {
+  fill: none;
 }
 
 /* ---------- The line and the ball ---------- */
@@ -325,11 +363,44 @@ main {
   padding: clamp(74px, 11vh, 120px) var(--pad) 0;
 }
 
-.court-lines {
+/* Daylight from the high windows, on the varnish. It fades out before the
+   hero ends, so there is no edge to scroll past. */
+.hero::before {
+  content: '';
   position: absolute;
   inset: -64px 0 0;
-  width: 100%;
-  height: calc(100% + 64px);
+  pointer-events: none;
+  background:
+    linear-gradient(97deg, transparent 8%, rgb(255 250 236 / 0.3) 16% 24%, transparent 32% 37%, rgb(255 250 236 / 0.34) 45% 54%, transparent 62% 67%, rgb(255 250 236 / 0.26) 75% 83%, transparent 91%);
+  -webkit-mask-image: linear-gradient(#000 20%, transparent 88%);
+  mask-image: linear-gradient(#000 20%, transparent 88%);
+}
+
+/* The sideline of another sport, met at a right angle by the halfway line. */
+.hero::after {
+  content: '';
+  position: absolute;
+  left: max(10px, min(39px, 2.6vw - 3px));
+  top: -64px;
+  bottom: 35px;
+  width: 7px;
+  background: var(--floor-green);
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+/* The centre circle sits on the halfway line, around the class. It is not
+   cropped by the hero: it goes on under the next court. */
+.centre-circle {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 37px);
+  width: min(103%, 68vh);
+  aspect-ratio: 1;
+  border: 9px solid var(--floor-blue);
+  border-radius: 50%;
+  opacity: 0.9;
+  transform: translate(-50%, -50%);
   pointer-events: none;
 }
 
@@ -337,6 +408,9 @@ main {
   position: relative;
   z-index: 2;
   font: 900 100px/1 'Anybody Caps', var(--display);
+  /* What Hero.tsx will measure, so nothing moves when it does. */
+  font-size: min(0.1515 * (100vw - 2 * var(--pad)), 30vh);
+  font-stretch: 78%;
   line-height: normal;
   letter-spacing: 0;
   user-select: none;
@@ -372,7 +446,6 @@ main {
 
 .hero-foot {
   position: relative;
-  z-index: 2;
   flex: 1;
   display: grid;
   grid-template-columns: minmax(300px, 31em) minmax(0, 1fr);
@@ -382,6 +455,8 @@ main {
 }
 
 .hero-copy {
+  position: relative;
+  z-index: 2;
   align-self: center;
   display: grid;
   gap: 20px;
@@ -397,6 +472,8 @@ main {
 }
 
 .lineup {
+  position: relative;
+  justify-self: end;
   display: flex;
   justify-content: flex-end;
   gap: clamp(6px, 1.4vw, 22px);
@@ -404,6 +481,7 @@ main {
 
 .spot {
   position: relative;
+  z-index: 2;
   flex: 0 1 206px;
   aspect-ratio: 1 / 1.08;
   display: grid;
@@ -418,6 +496,7 @@ main {
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--c);
+  box-shadow: 0 1px 1px rgb(84 48 12 / 0.35), 0 5px 9px rgb(84 48 12 / 0.22);
 }
 
 .spot .figure {
@@ -458,6 +537,11 @@ main {
 
 /* ---------- Practice court ---------- */
 
+/* One column: the centre circle comes down on the right. */
+.practice-head {
+  max-width: 50%;
+}
+
 .practice {
   position: relative;
   z-index: 2;
@@ -467,10 +551,13 @@ main {
 .practice-head,
 .roster-head {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  align-items: end;
   gap: 20px clamp(24px, 5vw, 80px);
   margin-bottom: clamp(28px, 4vw, 52px);
+}
+
+.roster-head {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: end;
 }
 
 .court {
@@ -871,6 +958,7 @@ main {
   width: min(100%, 560px);
   padding: 14px 14px 0;
   background: var(--paint);
+  color: var(--ink);
 }
 
 .file-print img {
@@ -1211,17 +1299,6 @@ main {
 
 /* ---------- Narrower floors ---------- */
 
-@media (min-width: 760px) and (max-width: 1080px) {
-  /* Keep the paint around the title, clear of the smaller text under it. */
-  .court-lines {
-    left: 28%;
-    width: 72%;
-    height: auto;
-    margin-top: 15px;
-    overflow: visible;
-  }
-}
-
 @media (max-width: 1080px) {
   .court {
     grid-template-columns: minmax(0, 1fr);
@@ -1252,7 +1329,19 @@ main {
   }
 
   .lineup {
+    justify-self: stretch;
     justify-content: space-between;
+    margin-top: clamp(14px, 8vw, 64px);
+  }
+
+  .practice-head {
+    max-width: none;
+  }
+
+  /* Text follows right under the line here: keep the half above it. */
+  .centre-circle {
+    width: min(84%, 74vh);
+    clip-path: inset(0 0 calc(50% + 4px));
   }
 
   .spot {
@@ -1275,11 +1364,19 @@ main {
 @media (max-width: 759px) {
   body {
     font-size: 17px;
-    background-size: 224px 747px;
+    background-size: 660px 924px;
   }
 
   .rail path {
     stroke-width: 7;
+  }
+
+  .hero::after {
+    width: 5px;
+  }
+
+  .centre-circle {
+    border-width: 6px;
   }
 
   .hero {
@@ -1291,8 +1388,20 @@ main {
     margin-top: 0.12em;
   }
 
-  .court-lines {
-    height: auto;
+  .hero-title {
+    font-size: min(0.2598 * (100vw - 2 * var(--pad)), 17vh);
+    font-stretch: 62%;
+  }
+
+  /* The page as built has two lines: one word per line, as the script does. */
+  .hero-fit:has(.letter-space) {
+    flex-wrap: wrap;
+    row-gap: 0.06em;
+  }
+
+  .letter-space {
+    width: 100%;
+    height: 0;
   }
 
   .hoop-zone {
@@ -1331,6 +1440,20 @@ main {
 
   .nav nav a:not(.paint-btn) {
     display: none;
+  }
+
+  .nav,
+  .nav nav {
+    gap: 4px;
+  }
+
+  .nav-brand {
+    gap: 8px;
+    font-size: 17px;
+  }
+
+  .nav .paint-btn {
+    padding: 0 13px;
   }
 
   .hero-baseline {
@@ -1410,6 +1533,13 @@ main {
 .is-still *::before,
 .is-still *::after {
   animation-play-state: paused !important;
+}
+
+@media (max-width: 374px) {
+  .nav-brand {
+    gap: 6px;
+    font-size: 14px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

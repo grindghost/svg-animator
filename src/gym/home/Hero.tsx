@@ -154,28 +154,27 @@ export function Hero({ onError }: { onError: (m: string) => void }) {
 
   return (
     <section class="hero" aria-labelledby="hero-title">
-      <CourtLines narrow={narrow} />
       <h1 id="hero-title" ref={titleRef} class="hero-title" aria-label="Gym class for drawings">
         {lines.map((line) => (
           <span class="hero-line" key={line} aria-hidden="true">
             <span class="hero-fit">
               {[...line].map((ch, i) =>
                 ch === ' ' ? (
-                  <span class="letter-space" key={i} />
+                  <span class="letter-space" key={i}> </span>
                 ) : (
                   <span class="letter-slot" key={i}>
                     <span class="letter">{ch}</span>
                   </span>
                 ),
               )}
-            </span>
+            </span>{' '}
           </span>
         ))}
       </h1>
       <div class="hero-foot">
         <div class="hero-copy">
           <p class="lead">
-            Open an SVG, click any part of it, pick one of {MOVE_COUNT} moves. You leave with one file that animates by itself.
+            A free online SVG animator. Open a drawing, click any part of it, pick one of {MOVE_COUNT} moves. You leave with one file that animates by itself.
           </p>
           <div class="actions">
             <a class="paint-btn is-ink" href={EDITOR_URL}>
@@ -188,6 +187,7 @@ export function Hero({ onError }: { onError: (m: string) => void }) {
           <p class="hero-note">Free, no account, and your file never leaves your browser.</p>
         </div>
         <ul class="lineup" aria-label="Some of the class">
+          <li class="centre-circle" aria-hidden="true" />
           {LINEUP.map(({ type, spot }, i) => (
             <li
               key={type}
@@ -205,22 +205,6 @@ export function Hero({ onError }: { onError: (m: string) => void }) {
     </section>
   );
 }
-
-/** Lines of other sports, painted over one another as in any school gym. */
-const CourtLines = ({ narrow }: { narrow: boolean }) =>
-  narrow ? (
-    // On a phone the text takes the whole width: keep the paint behind the title only.
-    <svg class="court-lines" viewBox="0 0 375 420" aria-hidden="true" fill="none">
-      <circle cx="262" cy="254" r="146" stroke="#1f40cc" stroke-width="6" />
-      <path d="M-10 132H90A122 122 0 0 1 90 376H-10" stroke="#0b6e4f" stroke-width="6" />
-    </svg>
-  ) : (
-    <svg class="court-lines" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMin slice" aria-hidden="true" fill="none">
-      <circle cx="1010" cy="470" r="330" stroke="#1f40cc" stroke-width="9" />
-      <path d="M1010 140V800" stroke="#1f40cc" stroke-width="9" />
-      <path d="M-700 210H420A290 290 0 0 1 420 790H-700" stroke="#0b6e4f" stroke-width="9" />
-    </svg>
-  );
 
 function useNarrow(): boolean {
   const [narrow, set] = useState(() => innerWidth < 760);

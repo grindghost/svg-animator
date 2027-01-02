@@ -1,0 +1,56 @@
+/* Lights off: the same gym after hours. Moonlight on the varnish, and one lamp
+   left on above the class. Shell.tsx sets data-lights, from the editor's theme. */
+
+html[data-lights='off'] {
+  color-scheme: dark;
+  --floor: #1f2340;
+  --ink: #0e1126;
+  --red: #c9301c;
+  --blue: #1d3bbd;
+  --green: #0a664a;
+  --on-floor: #fbf1de;
+  --under-floor-text: #0e1126;
+  --floor-red: #ff7d68;
+  --floor-blue: #8ea5ff;
+  --floor-green: #3fae85;
+  --focus: #ffd23f;
+}
+
+/* The same maple, darkened by multiplication: the grain stays. */
+html[data-lights='off'] body {
+  background-color: #253174;
+  background-blend-mode: multiply;
+}
+
+html[data-lights='off'] .hero::before {
+  background: linear-gradient(97deg, transparent 8%, rgb(150 176 255 / 0.13) 16% 24%, transparent 32% 37%, rgb(150 176 255 / 0.16) 45% 54%, transparent 62% 67%, rgb(150 176 255 / 0.11) 75% 83%, transparent 91%);
+}
+
+/* The lamp. Dodging brightens the wood that is there, instead of covering it. */
+html[data-lights='off'] .lineup::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(100% - 20px);
+  width: min(100% + 2 * var(--pad), 100vh);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(216 202 110), rgb(212 196 98) 28%, rgb(194 172 64) 50%, rgb(150 122 24) 70%, rgb(74 52 0) 87%, #000);
+  mix-blend-mode: color-dodge;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+html[data-lights='off'] .spot::before {
+  box-shadow: 0 2px 2px rgb(20 12 4 / 0.5), 0 10px 18px rgb(20 12 4 / 0.45);
+}
+
+html[data-lights='off'] .rail-line {
+  stroke: #d9d3c9;
+}
+
+/* The dancers stand on the floor: each in the lighter paint of their team. */
+html[data-lights='off'] .dance > :nth-child(2) [color] { color: var(--floor-red); }
+html[data-lights='off'] .dance > :nth-child(3) [color] { color: var(--floor-blue); }
+html[data-lights='off'] .dance > :nth-child(4) [color] { color: var(--floor-green); }
+html[data-lights='off'] .dance > :nth-child(5) [color] { color: var(--on-floor); }

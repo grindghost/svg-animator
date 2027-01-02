@@ -36,7 +36,11 @@ export function Practice({ onError }: { onError: (m: string) => void }) {
   useEffect(() => {
     const host = hostRef.current!;
     const shadow = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
-    shadow.innerHTML = `<style>${STAGE_CSS}</style>`;
+    // A constructed sheet: the security policy refuses <style> elements.
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(STAGE_CSS);
+    shadow.adoptedStyleSheets = [sheet];
+    shadow.replaceChildren();
     // The playing copy comes first: shared ids (gradients, clips) resolve to it.
     const play = document.createElement('div');
     play.className = 'play';

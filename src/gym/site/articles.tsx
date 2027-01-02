@@ -1,10 +1,10 @@
-import { render } from 'preact';
 import { useState } from 'preact/hooks';
 import '../tokens.css';
 import '../home/home.css';
 import './pages.css';
 import { ATHLETES } from '../art/roster';
 import { Figure } from '../home/Figure';
+import { mount } from './mount';
 import { CONTACT, Page } from './Shell';
 
 interface Read { title: string; by: string; url: string; note: string; who: string }
@@ -75,4 +75,4 @@ function Articles() {
   );
 }
 
-render(<Articles />, document.getElementById('gym')!);
+mount(<Articles />);

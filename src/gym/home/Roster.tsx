@@ -73,7 +73,7 @@ function Player({ entry, onError }: { entry: Entry; onError: (m: string) => void
       <Figure athlete={athlete} active={active} />
       <div class="player-foot">
         <h4>{def.label}</h4>
-        <button class="player-take" onClick={take} aria-label={`Open the ${athlete.name.toLowerCase()} (${def.label}) in the editor`}>
+        <button class="player-take" onClick={take} aria-label={`Edit the ${athlete.name.toLowerCase()} (${def.label})`}>
           <Stretch>Edit</Stretch>
         </button>
       </div>

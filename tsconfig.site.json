@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src", "vite.config.ts", "vite.gym.config.ts", "vite.site.config.ts", "site"]
+}

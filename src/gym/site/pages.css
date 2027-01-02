@@ -1,7 +1,7 @@
 /* Shared by the inside pages. home.css brings the type, the buttons and the floor. */
 
 .nav nav a[aria-current='page'] {
-  box-shadow: inset 0 -4px var(--red);
+  box-shadow: inset 0 -4px var(--floor-red);
 }
 
 .is-red { --team: var(--red); }
@@ -20,6 +20,10 @@
   font: 900 clamp(48px, 10.4vw, 172px) / 0.86 var(--display);
   font-stretch: 100%;
   letter-spacing: -0.02em;
+}
+
+.lost-ghost {
+  width: min(320px, 70vw);
 }
 
 /* ---------- Written pages ---------- */
@@ -50,7 +54,7 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--red);
+  background: var(--floor-red);
 }
 
 .prose li + li {
@@ -312,7 +316,7 @@
 .prose .two-am {
   margin: 0.25em 0;
   font: 900 clamp(90px, 15vw, 230px) / 0.9 var(--display);
-  color: var(--red);
+  color: var(--floor-red);
   white-space: nowrap;
 }
 
@@ -324,6 +328,7 @@
   margin: 28px 0;
   padding: 16px;
   background: var(--paint);
+  color: var(--ink);
 }
 
 .period img {
@@ -398,6 +403,13 @@
   display: none;
 }
 
+/* Before the script picks a language: English, if one is on its way. */
+@media (scripting: enabled) {
+  html:not(.js) .legal > article + article {
+    display: none;
+  }
+}
+
 .js .legal > article + article {
   margin-top: 0;
 }
@@ -424,13 +436,13 @@
   padding: 0 18px;
   border: 0;
   background: none;
-  box-shadow: inset 0 0 0 3px var(--ink);
+  box-shadow: inset 0 0 0 3px var(--on-floor);
   font: 800 16px/1 var(--display);
 }
 
 .legal-lang button:is(:hover, [aria-pressed='true']) {
-  background: var(--ink);
-  color: var(--paint);
+  background: var(--on-floor);
+  color: var(--under-floor-text);
 }
 
 .legal-short {
@@ -490,7 +502,7 @@
 
 .clause :is(th, td) {
   padding: 10px 14px 10px 0;
-  border-top: 2px solid var(--ink);
+  border-top: 2px solid currentColor;
   text-align: left;
   vertical-align: top;
   overflow-wrap: anywhere;
@@ -635,7 +647,7 @@
 
   .clause tr {
     padding: 10px 0;
-    border-top: 2px solid var(--ink);
+    border-top: 2px solid currentColor;
   }
 
   .clause td {

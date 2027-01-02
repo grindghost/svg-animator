@@ -1,9 +1,9 @@
-import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import '../tokens.css';
 import './home.css';
 import { openFileInEditor } from '../handoff';
 import { Stretch } from '../Mark';
+import { mount } from '../site/mount';
 import { Footer, Freeze, Header, URLS } from '../site/Shell';
 import { Hero } from './Hero';
 import { Practice } from './Practice';
@@ -93,4 +93,4 @@ function useFileDrag(onError: (m: string) => void): boolean {
   return on;
 }
 
-render(<Home />, document.getElementById('gym')!);
+mount(<Home />);

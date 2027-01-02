@@ -1,9 +1,9 @@
-import { render } from 'preact';
 import { useState } from 'preact/hooks';
 import '../tokens.css';
 import '../home/home.css';
 import './pages.css';
 import { Stretch } from '../Mark';
+import { mount } from './mount';
 import { CONTACT, Page } from './Shell';
 
 interface Tool { name: string; does: string; text: string; url: string }
@@ -99,4 +99,4 @@ function Tools() {
   );
 }
 
-render(<Tools />, document.getElementById('gym')!);
+mount(<Tools />);

@@ -18,7 +18,8 @@ html.gym {
   --topbar-h: 54px;
   --bar: #1a1f3d;
   --bar-hover: #30376a;
-  --floor-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='336' height='1120'%3E%3Cg fill='%23d8b176'%3E%3Cpath d='M0 0h56v430H0zM112 260h56v520h-56zM224 0h56v180h-56zM224 700h56v420h-56zM56 820h56v300H56z'/%3E%3C/g%3E%3Cg stroke='%23cfa768'%3E%3Cpath d='M.5 0v1120M56.5 0v1120M112.5 0v1120M168.5 0v1120M224.5 0v1120M280.5 0v1120M0 430h56M0 760h56M56 120h56M56 500h56M56 820h56M112 260h56M112 780h56M168 520h56M168 980h56M224 180h56M224 700h56M280 300h56M280 720h56'/%3E%3C/g%3E%3C/svg%3E");
+  --floor-tone: #e2bb86;
+  --floor-blend: normal;
   font: 14px/1.4 var(--text-face);
 }
 
@@ -38,7 +39,8 @@ html.gym[data-theme='dark'] {
   --thumb-effects: #5fcf9f;
   --bar: #2a3059;
   --bar-hover: #3b437a;
-  --floor-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='336' height='1120'%3E%3Cg fill='%23171b33'%3E%3Cpath d='M0 0h56v430H0zM112 260h56v520h-56zM224 0h56v180h-56zM224 700h56v420h-56zM56 820h56v300H56z'/%3E%3C/g%3E%3Cg stroke='%231f2442'%3E%3Cpath d='M.5 0v1120M56.5 0v1120M112.5 0v1120M168.5 0v1120M224.5 0v1120M280.5 0v1120M0 430h56M0 760h56M56 120h56M56 500h56M56 820h56M112 260h56M112 780h56M168 520h56M168 980h56M224 180h56M224 700h56M280 300h56M280 720h56'/%3E%3C/g%3E%3C/svg%3E");
+  --floor-tone: #1a2260;
+  --floor-blend: multiply;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -57,7 +59,8 @@ html.gym[data-theme='dark'] {
     --thumb-effects: #5fcf9f;
     --bar: #2a3059;
     --bar-hover: #3b437a;
-    --floor-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='336' height='1120'%3E%3Cg fill='%23171b33'%3E%3Cpath d='M0 0h56v430H0zM112 260h56v520h-56zM224 0h56v180h-56zM224 700h56v420h-56zM56 820h56v300H56z'/%3E%3C/g%3E%3Cg stroke='%231f2442'%3E%3Cpath d='M.5 0v1120M56.5 0v1120M112.5 0v1120M168.5 0v1120M224.5 0v1120M280.5 0v1120M0 430h56M0 760h56M56 120h56M56 500h56M56 820h56M112 260h56M112 780h56M168 520h56M168 980h56M224 180h56M224 700h56M280 300h56M280 720h56'/%3E%3C/g%3E%3C/svg%3E");
+    --floor-tone: #1a2260;
+    --floor-blend: multiply;
   }
 }
 
@@ -66,8 +69,8 @@ html.gym[data-theme='dark'] {
 }
 
 .gym .canvas {
-  background-image: var(--floor-tile);
-  background-size: 336px 1120px;
+  background: var(--floor-tone) var(--planks) 50% 0 / 900px 1260px;
+  background-blend-mode: var(--floor-blend);
 }
 
 /* ---------- Shapes: square, or a full circle ---------- */
@@ -380,7 +383,8 @@ button:is(:hover:not(:disabled), :focus-visible) > .stretch > .stretch-text {
   }
 
   .gym .app {
-    background: var(--bg) var(--floor-tile);
+    background: var(--floor-tone) var(--planks) 50% 0 / 900px 1260px;
+    background-blend-mode: var(--floor-blend);
   }
 
   .gym .app:has(.panel) .canvas {

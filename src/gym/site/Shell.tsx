@@ -1,6 +1,9 @@
 /** What every page of the gym shares: header, footer, the Freeze button, and where things are. */
+import { effect } from '@preact/signals';
 import type { ComponentChildren } from 'preact';
 import { useEffect } from 'preact/hooks';
+import { isDark, toggleTheme } from '@/state/theme';
+import '../night.css';
 import { EDITOR_URL } from '../handoff';
 import { Mark, Stretch } from '../Mark';
 import { mode } from '../motion';
@@ -36,9 +39,34 @@ export function Header({ children }: { children?: ComponentChildren }) {
         {children ?? PAGES.map(([href, label]) => (
           <a key={href} href={href} aria-current={location.pathname === href ? 'page' : undefined}><Stretch>{label}</Stretch></a>
         ))}
+        <Lights />
         <a class="paint-btn is-ink is-small" href={EDITOR_URL}><Stretch>Editor</Stretch></a>
       </nav>
     </header>
+  );
+}
+
+// The choice is the editor's: one switch for the whole building.
+effect(() => {
+  const off = isDark();
+  document.documentElement.dataset.lights = off ? 'off' : 'on';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', off ? '#1f2340' : '#e2bb86');
+});
+
+function Lights() {
+  const label = isDark() ? 'Lights on' : 'Lights off';
+  const flip = () => {
+    if (mode.value === 'still' || !document.startViewTransition) toggleTheme();
+    else document.startViewTransition(toggleTheme);
+  };
+  return (
+    <button class="lights" aria-label={label} title={label} onClick={flip}>
+      <svg viewBox="0 0 30 30" aria-hidden="true">
+        <path class="lamp-light" d="M2 16H28L30 30H0Z" />
+        <circle class="lamp-bulb" cx="15" cy="16" r="5" />
+        <path d="M15 -2V4M10 4H20L29 17H1Z" fill="currentColor" stroke="currentColor" stroke-width="2.500" />
+      </svg>
+    </button>
   );
 }
 

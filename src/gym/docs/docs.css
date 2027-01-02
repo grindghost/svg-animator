@@ -20,7 +20,7 @@
 }
 
 .say {
-  --say: var(--blue);
+  --say: var(--floor-blue);
   position: relative;
   display: inline-block;
   color: var(--say);
@@ -31,7 +31,7 @@
 
 .say:is(:hover, .is-held, :focus-within) {
   background: var(--say);
-  color: var(--paint);
+  color: var(--under-floor-text);
 }
 
 .say small {
@@ -83,7 +83,7 @@
 }
 
 .say-pick:focus-within {
-  outline: 4px solid var(--blue);
+  outline: 4px solid var(--focus);
   outline-offset: 3px;
 }
 
@@ -864,6 +864,7 @@ summary {
 .desk > div {
   padding: 24px;
   background: var(--paint);
+  color: var(--ink);
 }
 
 .desk h3 {
